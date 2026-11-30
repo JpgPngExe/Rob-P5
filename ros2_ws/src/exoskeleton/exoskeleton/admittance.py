@@ -38,7 +38,7 @@ class AdmittanceNode(Node):
         self.damping_ratio_factor = self.get_parameter("Damping_ratio_factor").value
         
         self.tau = 0.0
-        self.B = 1.0
+        self.D= 1.0
         self.K = 0.0
         self.theta = 0.0
         self.theta_prev = 0.0
@@ -57,9 +57,11 @@ class AdmittanceNode(Node):
         
 
         self.publish_motor_command = self.create_publisher(MotionCmd, self.motion_command, self.qos)
+
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
         self.imu_subscriber = self.create_subscription(IMU, self.imu_topic, self.imu_callback, self.qos)
         self.processed_emg_subscriber = self.create_subscription(MultiArray, self.emg_topic, self.emg_callback, self.qos)
+        
         self.motor_timer = self.create_timer(self.Ts, self.motor_timer_callback)  
         self.get_logger().info("Admittance node initialized")
 
@@ -70,26 +72,26 @@ class AdmittanceNode(Node):
             x = 1.0 - max(dist_lower, 0.0) / self.buffer
             factor = self.factor_coefficient * (1.0 - np.cos(x * np.pi))
             self.K = self.base_K + (self.max_K - self.base_K) * factor
-            self.B = 2 * np.sqrt(self.M * self.K)
+            self.D= 2 * np.sqrt(self.M * self.K)
         elif dist_upper < self.buffer:
             x = 1.0 - max(dist_upper, 0.0) / self.buffer
             factor = self.factor_coefficient * (1.0 - np.cos(x * np.pi))
             self.K = self.base_K + (self.max_K - self.base_K) * factor
-            self.B = 2 * np.sqrt(self.M * self.K)
+            self.D= 2 * np.sqrt(self.M * self.K)
         else:
             self.K = 0.0
-            self.B = self.damping_ratio_factor * self.M
+            self.D= self.damping_ratio_factor * self.M
         
 
     def admittance(self):
         self.theta_last = self.theta_prev
         self.theta_prev = self.theta
         self.vel_prev = self.vel
-        #self.theta = (self.tau * self.Ts**2 + self.theta_prev * (2*self.M + self.B * self.Ts) - self.M * self.theta_last) / (self.M + self.B * self.Ts + self.K * self.Ts**2)
-        self.vel = (self.tau * self.Ts + self.M * self.vel_prev - self.K*self.Ts * self.theta_measured) / (self.M + self.B * self.Ts)
+        #self.theta = (self.tau * self.Ts**2 + self.theta_prev * (2*self.M + self.D* self.Ts) - self.M * self.theta_last) / (self.M + self.D* self.Ts + self.K * self.Ts**2)
+        self.vel = (self.tau * self.Ts + self.M * self.vel_prev - self.K*self.Ts * self.theta_measured) / (self.M + self.D* self.Ts)
         self.vel = np.clip(self.vel, -8.0, 8.0) #Min and max velocity of the motor
-        self.theta = self.theta_prev + self.vel * self.Ts
-        self.theta = np.clip(self.theta, self.rom[0], self.rom[1])
+        self.theta = self.theta_prev + self.vel * self.Ts #not used
+        self.theta = np.clip(self.theta, self.rom[0], self.rom[1]) #not used
         
     def motor_timer_callback(self):
         self.update_parameters()
