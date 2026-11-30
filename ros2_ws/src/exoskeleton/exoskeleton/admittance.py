@@ -21,6 +21,7 @@ class AdmittanceNode(Node):
         self.declare_parameter("Classification", "/exo/classification")
         self.declare_parameter("IMU", "/exo/synced_IMU")
         self.declare_parameter("EMG", "/exo/processed_EMG")
+        self.declare_parameter("Damping_ratio_factor", 20)
 
         self.M = self.get_parameter("Virtual_mass").value
         self.base_K = self.get_parameter("Base_K").value
@@ -34,6 +35,7 @@ class AdmittanceNode(Node):
         self.classification_topic = self.get_parameter("Classification").value
         self.imu_topic = self.get_parameter("IMU").value
         self.emg_topic = self.get_parameter("EMG").value
+        self.damping_ratio_factor = self.get_parameter("Damping_ratio_factor").value
         
         self.tau = 0.0
         self.B = 1.0
@@ -52,6 +54,7 @@ class AdmittanceNode(Node):
 
         self.start = 0.0
         self.stop = 0.0
+        
 
         self.publish_motor_command = self.create_publisher(MotionCmd, self.motion_command, self.qos)
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
@@ -75,7 +78,7 @@ class AdmittanceNode(Node):
             self.B = 2 * np.sqrt(self.M * self.K)
         else:
             self.K = 0.0
-            self.B = 10 * self.M
+            self.B = self.damping_ratio_factor * self.M
         
 
     def admittance(self):
@@ -149,7 +152,7 @@ class AdmittanceNode(Node):
             self.theta_measured = roll
 
             emg_data = self.restructure_data(emg_msg)
-            intensity = np.sqrt(np.mean(emg_data ** 2))
+            intensity = np.mean(np.sqrt(np.mean(emg_data ** 2, axis=1)), axis=0)
             self.tau = intensity * self.classification
             self.get_logger().debug(f"Synced Counter: {counter}, Classification: {self.classification}, Roll: {np.rad2deg(self.theta_measured)} deg, Intensity (RMS): {intensity}")
         

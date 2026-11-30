@@ -23,7 +23,7 @@ class signal_processing(Node):
         self.output_topic = self.get_parameter('output_topic').get_parameter_value().string_value
         window_ms = self.get_parameter('window_ms').get_parameter_value().double_value
         #increment_ms = self.get_parameter('increment_ms').get_parameter_value().double_value
-
+        
         # Convert the window length from ms to samples
         self.window_samples = int(round(window_ms / 1000 * self.sampling_rate))
 
