@@ -97,6 +97,9 @@ class MainWindow(QWidget):
         # because the filters remember the previous samples and the latest 250 ms is kept ready for the RMS
         filtered, rectified = self.emg_processing.process(emg_data)
 
+        if emg_data.shape[1] > 0:       # An empty block has no maximum
+            print(abs(emg_data).max(), abs(filtered).max())     # largest raw and filtered value in this block
+
         if self.tab_stack.currentIndex() == 0:
             self.visualizer_tab.update_buffer(filtered)     # Store the filtered signal history (the sign is kept)
             self.visualizer_tab.update_graph()              # Display selected signal (the visualizer rectifies if the checkbox is checked)

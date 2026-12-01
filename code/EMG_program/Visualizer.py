@@ -2,6 +2,8 @@ from PyQt6.QtWidgets import (QWidget, QGridLayout, QCheckBox)
 import pyqtgraph as pg
 import numpy as np
 
+SIGNAL_RANGE = 1000
+
 class Visualizer(QWidget):
     """Create the visualizer tab"""
 
@@ -23,7 +25,7 @@ class Visualizer(QWidget):
             graph = pg.PlotWidget()                         # Create the channels graph
             graph.setLabel("left", f"Ch {channel + 1}")     # Y-label with channel number
             graph.hideAxis("bottom")                        # Hide the X-axis
-            graph.setYRange(-500, 500, padding=0)           # Set the Y-axisrange without additional margin
+            graph.setYRange(-SIGNAL_RANGE, SIGNAL_RANGE, padding=0)           # Set the Y-axisrange without additional margin
             curve = graph.plot()                            # Create an empty curve in the channel graph
             self.channel_curve.append(curve)
             self.channel_graphs.append(graph)               # Add the graph to list
@@ -70,10 +72,10 @@ class Visualizer(QWidget):
         if self.rectified_chaeckbox.isChecked():
             y_min = 0           # A rectified signal has no negative values
         else:
-            y_min = -500        # The signal oscillates around zero
+            y_min = -SIGNAL_RANGE        # The signal oscillates around zero
 
         for graph in self.channel_graphs:
-            graph.setYRange(y_min, 500, padding=0)  # Set the Y-axisrange without additional margin
+            graph.setYRange(y_min, SIGNAL_RANGE, padding=0)  # Set the Y-axisrange without additional margin
 
         self.update_graph()     # Redraw the buffer with the new selection
 
@@ -92,7 +94,7 @@ class Visualizer(QWidget):
         self.update_spider(self.data_buffer[:, -1])      # Display the latest sample from each channel (the spider graph uses absolute values itself)
 
 
-    def create_spider_graph(self, channel_count=8, maximum_value=500):
+    def create_spider_graph(self, channel_count=8, maximum_value=SIGNAL_RANGE):
         """Create a spider graph and return its widget and update function.
 
         The update function accepts one value per channel.

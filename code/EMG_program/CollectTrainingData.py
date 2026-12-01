@@ -23,11 +23,12 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QStackedLayout,
 # ----------------------------- Settings (change here) ------------------------
 
 # Gestures. The position in the list is the gesture index written in the CSV file (supination=1, pronation=2, other=0)
-GESTURES = ["Supination", "Pronation", "Other"]
+GESTURES = ["Supination", "Pronation", "Flexion", "Extension", "Other"]
 
 # MVC measurement (seconds)
 MVC_PREPARE = 2     # Countdown after pressing Start, so the participant is ready before the measurement begins
 MVC_HOLD = 3        # The participant contracts as hard as is still comfortable for this long
+
 
 # Recording procedure (seconds). Fig. 4a in Electrode reduction 2022
 LEAD_IN = 4         # Rest at the start of the test
@@ -49,7 +50,7 @@ SAVE_RECTIFIED = False
 CSV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "training_data.csv")
 
 # Column names in the CSV file
-CSV_HEADER = [f"ch{channel}" for channel in range(1, 9)] + ["gesture"] + ["recording", "participant_id", "level", "mvc", "contraction", "time_s"]
+CSV_HEADER = [f"ch{channel}" for channel in range(1, 9)] + ["gesture"] + ["recording", "participant_id", "level", "mvc", "rest", "contraction", "time_s"]
 
 # Page numbers in the page stack
 PAGE_SETUP = 0
@@ -108,10 +109,14 @@ class CollectTrainingData(QWidget):
         self.participant = ""           # Participant ID
         self.gesture_index = 0          # Index in GESTURES
         self.mvc = None                 # MVC of the chosen gesture. None until it has been measured
+        self.rest = None                # RMS value at rest, this is 0 % on the scale. None until it has been measured
+
 
         self.mvc_running = False        # True while the MVC measurement is running
         self.mvc_samples = 0            # Number of samples received since Start was pressed in the MVC measurement
         self.mvc_values = []            # RMS value from every block during the hold, the MVC is the mean of these
+        self.rest_values = []           # RMS value from every block during the rest
+
 
         self.test_running = False       # True while the test is running
         self.test_samples = 0           # Number of samples received since Start was pressed in the test
@@ -306,6 +311,7 @@ class CollectTrainingData(QWidget):
         self.participant = participant
         self.gesture_index = self.gesture_box.currentIndex()    # Position in GESTURES, this is the gesture index in the CSV file
         self.mvc = None                                     # A new participant or gesture needs a new MVC
+        self.rest = None                                    # ... and a new rest value
 
         self.go_to_mvc_page()
 
@@ -340,6 +346,7 @@ class CollectTrainingData(QWidget):
         self.mvc_running = True
         self.mvc_samples = 0                                # Start counting samples
         self.mvc_values = []                                # Forget values from an earlier measurement
+        self.rest_values = []
 
         self.mvc_start_button.setEnabled(False)             # Nothing can be pressed while measuring
         self.mvc_back_button.setEnabled(False)
@@ -350,7 +357,11 @@ class CollectTrainingData(QWidget):
 
         self.mvc_samples += sample_count                    # Count the samples, so the time follows the signal
         elapsed = self.mvc_samples / self.fs                # Seconds since Start was pressed
-        hold_end = MVC_PREPARE + MVC_HOLD                   # The time when the measurement is over
+
+        # The time (seconds from Start) when each phase is over
+        hold_end = MVC_PREPARE + MVC_HOLD                   # The maximum contraction is over
+        pause_end = hold_end + MVC_PREPARE                  # The pause is over
+        rest_end = pause_end + MVC_HOLD                     # The rest is over, and so is the measurement
 
         if elapsed < MVC_PREPARE:
             self.mvc_status.setText(f"Get ready... {MVC_PREPARE - elapsed:.1f} s")
@@ -359,6 +370,15 @@ class CollectTrainingData(QWidget):
             rms = self.emg_processing.rms_mean()            # RMS of the latest 250 ms, averaged over the channels
             self.mvc_values.append(rms)                     # Collect one value per block
             self.mvc_status.setText(f"CONTRACT! {hold_end - elapsed:.1f} s left   (RMS {rms:.1f})")
+
+        elif elapsed < pause_end:
+            self.mvc_status.setText(f"Relax... {pause_end - elapsed:.1f} s")    # Nothing is collected, the muscle gets time to relax
+
+        elif elapsed < rest_end:
+            rms = self.emg_processing.rms_mean()            # RMS of the latest 250 ms, averaged over the channels
+            self.rest_values.append(rms)                    # Collect one value per block
+            self.mvc_status.setText(f"Stay relaxed. {rest_end - elapsed:.1f} s left   (RMS {rms:.1f})")
+
 
         else:
             self.finish_mvc()
@@ -369,13 +389,17 @@ class CollectTrainingData(QWidget):
         self.mvc_running = False
 
         # The MVC is the mean of the RMS values over the whole hold (the method in Electrode reduction 2022)
-        if len(self.mvc_values) > 0:
-            new_mvc = float(np.mean(self.mvc_values))
+        if len(self.mvc_values) > 0 and len(self.rest_values) > 0:
+            new_mvc = float(np.mean(self.mvc_values))       # 100 % on the scale
+            new_rest = float(np.mean(self.rest_values))     # 0 % on the scale
         else:
             new_mvc = 0.0
+            new_rest = 0.0
 
-        if new_mvc > 0:
+        if new_mvc > new_rest:
             self.mvc = new_mvc                              # The latest measurement replaces the earlier one
+            self.rest = new_rest                            # Both are replaced together, so they always come from the same measurement
+            print(self.mvc, self.rest)
             self.refresh_mvc_page()                         # Show the result and enable the buttons
         else:
             self.refresh_mvc_page()                         # Keep an earlier MVC if there is one
@@ -446,7 +470,7 @@ class CollectTrainingData(QWidget):
         # Live curve: the current RMS as % of the MVC
         rms = self.emg_processing.rms_mean()                # RMS of the latest 250 ms, averaged over the channels
         self.green_times.append(time_now)
-        self.green_percent.append(rms / self.mvc * 100)     # 100 % is the MVC
+        self.green_percent.append((rms - self.rest) / (self.mvc - self.rest) * 100)     # 0 % is rest, 100 % is the MVC
         self.green_curve.setData(self.green_times, self.green_percent)
         # Det er her der er et problem
 
@@ -539,7 +563,7 @@ class CollectTrainingData(QWidget):
                         [round(value, 4) for value in sample]                       # ch1 ... ch8
                         + [self.gesture_index]                                      # gesture
                         + [self.recording_id, self.participant, segment["level"],   # de andre, i samme rækkefølge som i headeren
-                        round(self.mvc, 4), segment["contraction"], round(time_s, 4)]
+                        round(self.mvc, 4), round(self.rest, 4), segment["contraction"], round(time_s, 4)]
                     )
                     row_count += 1
 
