@@ -28,7 +28,7 @@ names = [
     "Nearest Neighbors",
     "Linear SVM",
     "RBF SVM",
-    "Gaussian Process",
+    #"Gaussian Process",
     "Decision Tree",
     "Random Forest",
     "Neural Net",
@@ -40,8 +40,8 @@ names = [
 classifiers = [
     KNeighborsClassifier(3),
     SVC(kernel="linear", C=0.025, random_state=42),
-    SVC(gamma=2, C=1, random_state=42),
-    GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42),
+    SVC(gamma=1, C=1, random_state=42),
+   # GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42),
     DecisionTreeClassifier(max_depth=5, random_state=42),
     RandomForestClassifier(
         max_depth=5, n_estimators=10, max_features=1, random_state=42
@@ -60,7 +60,7 @@ step = 50
 
 
 #loads data
-train_df = pd.read_csv(fr"Files\OneDrive_1_1.12.2026\training_data_test1.csv")
+train_df = pd.read_csv(fr"C:\Users\jacob\Desktop\UNI\5. Semester\Projekt\final_training_data.csv")
 #test_df = pd.read_csv(fr"Files/OneDrive_1_1.12.2026/training_data_test2.csv")
 print("Data loaded")
 channels = [f"ch{i}" for i in range(1, 9)]
@@ -98,15 +98,15 @@ train_windows, test_windows, train_window_labels, test_window_labels = train_tes
 )
 
 
-print(f"Windows created: Train {len(train_windows)}, Test: {test_windows}")
+print(f"Windows created: Train {len(train_windows)}, Test: {len(test_windows)}")
 # # Double checks that there is no unique gestures, could just delete
 # assert set(np.unique(train_window_labels)) == set(np.unique(test_window_labels)), (
 #     "Train and test sets contain different gestures"
 # )
 
-print(f"train samples: {len(train_window_labels)}, test samples: {len(test_window_labels)}\n", flush=True)
+print(f"train windows: {len(train_window_labels)}, test windows: {len(test_window_labels)}\n", flush=True)
 
-GP_SUBSAMPLE = 15000  # Gaussian Process limiter as otherwise its to heavy for my computer
+GP_SUBSAMPLE = 3000  # Gaussian Process limiter as otherwise its to heavy for my computer
 
 results = {}
 confusion_matricies = {}
@@ -150,7 +150,7 @@ for j in wamp_threshold:
             y_pred = clf.predict(x_test)
             f1 = f1_score(y_test, y_pred,average="macro")
             results[(name,j,i)] = (score,f1) # adds the score of the current classifier to an array
-            print(f"  done, test accuracy: {score:.3f}", flush=True)
+            print(f"  done, test accuracy: {score:.3f}, WAMP: {j}, SSC: {i}", flush=True)
             cm = confusion_matrix(y_test,y_pred)
             confusion_matricies[(name,j,i)] = cm
             
