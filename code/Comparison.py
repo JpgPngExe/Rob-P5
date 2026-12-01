@@ -28,7 +28,7 @@ names = [
     "Nearest Neighbors",
     "Linear SVM",
     "RBF SVM",
-    #"Gaussian Process",
+    "Gaussian Process",
     "Decision Tree",
     "Random Forest",
     "Neural Net",
@@ -41,7 +41,8 @@ classifiers = [
     KNeighborsClassifier(3),
     SVC(kernel="linear", C=0.025, random_state=42),
     SVC(gamma=1, C=1, random_state=42),
-   # GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42),
+    GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42,
+    optimizer="fmin_l_bfgs_b"),
     DecisionTreeClassifier(max_depth=5, random_state=42),
     RandomForestClassifier(
         max_depth=5, n_estimators=10, max_features=1, random_state=42
@@ -60,7 +61,7 @@ step = 50
 
 
 #loads data
-train_df = pd.read_csv(fr"C:\Users\jacob\Desktop\UNI\5. Semester\Projekt\final_training_data.csv")
+train_df = pd.read_csv(fr"C:\Users\Jacob\Downloads\final_training_data.csv")
 #test_df = pd.read_csv(fr"Files/OneDrive_1_1.12.2026/training_data_test2.csv")
 print("Data loaded")
 channels = [f"ch{i}" for i in range(1, 9)]
@@ -106,7 +107,7 @@ print(f"Windows created: Train {len(train_windows)}, Test: {len(test_windows)}")
 
 print(f"train windows: {len(train_window_labels)}, test windows: {len(test_window_labels)}\n", flush=True)
 
-GP_SUBSAMPLE = 3000  # Gaussian Process limiter as otherwise its to heavy for my computer
+GP_SUBSAMPLE = 500  # Gaussian Process limiter as otherwise its to heavy for my computer
 
 results = {}
 confusion_matricies = {}
