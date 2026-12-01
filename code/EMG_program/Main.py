@@ -12,7 +12,7 @@ from DataProcessing import EMGProcessing
 from Visualizer import Visualizer
 from CollectTrainingData import CollectTrainingData
 
-use_emg = False
+use_emg = True
 
 class MainWindow(QWidget):
     """Create the application's main window"""
@@ -105,7 +105,7 @@ class MainWindow(QWidget):
             self.visualizer_tab.update_graph()              # Display selected signal (the visualizer rectifies if the checkbox is checked)
 
         elif self.tab_stack.currentIndex() == 1:
-            self.collect_training_data_tab.receive_data(filtered)   # Give the new samples to the data collection tab
+            self.collect_training_data_tab.receive_data(emg_data, filtered)   # Give the new samples to the data collection tab
 
     def closeEvent(self, event):
         """Stop the timer and release the armband when the window is closed"""

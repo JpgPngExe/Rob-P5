@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QStackedLayout,
 # ----------------------------- Settings (change here) ------------------------
 
 # Gestures. The position in the list is the gesture index written in the CSV file (supination=1, pronation=2, other=0)
-GESTURES = ["Supination", "Pronation", "Flexion", "Extension", "Other"]
+GESTURES = ["Pronation", "Supination", "Flexion", "Extension", "Other"]
 
 # MVC measurement (seconds)
 MVC_PREPARE = 2     # Countdown after pressing Start, so the participant is ready before the measurement begins
@@ -50,7 +50,7 @@ SAVE_RECTIFIED = False
 CSV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "training_data.csv")
 
 # Column names in the CSV file
-CSV_HEADER = [f"ch{channel}" for channel in range(1, 9)] + ["gesture"] + ["recording", "participant_id", "level", "mvc", "rest", "contraction", "time_s"]
+CSV_HEADER = [f"ch{channel}" for channel in range(1, 9)] + [f"raw_ch{channel}" for channel in range(1, 9)] + ["gesture"] + ["recording", "participant_id", "level", "mvc", "rest", "contraction", "time_s"]
 
 # Page numbers in the page stack
 PAGE_SETUP = 0
@@ -391,7 +391,7 @@ class CollectTrainingData(QWidget):
         # The MVC is the mean of the RMS values over the whole hold (the method in Electrode reduction 2022)
         if len(self.mvc_values) > 0 and len(self.rest_values) > 0:
             new_mvc = float(np.mean(self.mvc_values))       # 100 % on the scale
-            new_rest = float(np.mean(self.rest_values))     # 0 % on the scale
+            new_rest = float(np.min(self.rest_values))     # 0 % on the scale
         else:
             new_mvc = 0.0
             new_rest = 0.0
@@ -458,7 +458,7 @@ class CollectTrainingData(QWidget):
 
         self.set_test_controls(running=True)
 
-    def update_test(self, filtered):
+    def update_test(self, raw, filtered):
         """Handle one block of samples during the test"""
 
         sample_count = filtered.shape[1]
@@ -472,15 +472,16 @@ class CollectTrainingData(QWidget):
         self.green_times.append(time_now)
         self.green_percent.append((rms - self.rest) / (self.mvc - self.rest) * 100)     # 0 % is rest, 100 % is the MVC
         self.green_curve.setData(self.green_times, self.green_percent)
-        # Det er her der er et problem
-
 
 
         # Saving: keep the part of this block that lies inside a plateau (without the first and last second)
         if SAVE_RECTIFIED:
             to_save = np.abs(filtered)                      # Save the absolute value
         else:
+            
             to_save = filtered                              # Save the filtered signal with its sign
+
+        to_save = np.vstack([to_save, raw])                 # Rows 0-7 are the filtered channels, rows 8-15 are the raw channels
 
         for segment in self.segments:
             first = max(segment["first"], block_start)      # The overlap between this block and the segment
@@ -508,7 +509,7 @@ class CollectTrainingData(QWidget):
             if len(segment["blocks"]) > 0:
                 segment["data"] = np.concatenate(segment["blocks"], axis=1)
             else:
-                segment["data"] = np.zeros((8, 0))          # Nothing was received for this plateau
+                segment["data"] = np.zeros((16, 0))          # Nothing was received for this plateau
             sample_total += segment["data"].shape[1]
 
         self.recording_id = datetime.now().strftime("%Y%m%d_%H%M%S")    # Tells this test apart from other tests
@@ -600,7 +601,7 @@ class CollectTrainingData(QWidget):
     # Used by Main.py
     # =========================================================================
 
-    def receive_data(self, filtered):
+    def receive_data(self, raw, filtered):
         """Receive a block of filtered samples (rows are channels). Main.py only calls this when the tab is shown"""
 
         if filtered.shape[1] == 0:
@@ -609,7 +610,7 @@ class CollectTrainingData(QWidget):
         if self.mvc_running:
             self.update_mvc(filtered.shape[1])              # The MVC page is measuring
         elif self.test_running:
-            self.update_test(filtered)                      # The test page is running
+            self.update_test(raw, filtered)                      # The test page is running
 
     def abort_running(self):
         """Stop a running measurement or test (the tab stops receiving data when another tab is opened)"""
