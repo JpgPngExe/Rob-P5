@@ -16,7 +16,9 @@ from sklearn.base import clone
 from sklearn.utils import resample
 from Feature_extraction import feature_extraction
 from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+from sklearn.metrics import f1_score
 import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
 
 wamp_threshold = [0.01,0.05,0.1,0.5,1,2,5,10]
 ssc_threshold  = [0.01,0.05,0.1,0.5,1,2,5,10]
@@ -59,53 +61,52 @@ step = 50
 
 #loads data
 train_df = pd.read_csv(fr"Files\OneDrive_1_1.12.2026\training_data_test1.csv")
-test_df = pd.read_csv(fr"Files/OneDrive_1_1.12.2026/training_data_test2.csv")
+#test_df = pd.read_csv(fr"Files/OneDrive_1_1.12.2026/training_data_test2.csv")
 print("Data loaded")
 channels = [f"ch{i}" for i in range(1, 9)]
 
 # Restrict both files to the gestures they share
-common = sorted(
-    set(train_df["gesture"].unique()) & set(test_df["gesture"].unique())
-)
-print("keeping gestures:", common, flush=True)
-print("Gestures in training data:", sorted(train_df["gesture"].unique()))
-print("Gestures in test data:", sorted(test_df["gesture"].unique()))
-print("Gestures used:", common)
+# common = sorted(
+#     set(train_df["gesture"].unique()) & set(test_df["gesture"].unique())
+# )
+# print("keeping gestures:", common, flush=True)
+# print("Gestures in training data:", sorted(train_df["gesture"].unique()))
+# print("Gestures in test data:", sorted(test_df["gesture"].unique()))
+# print("Gestures used:", common)
 
 # After removing gesture they dont share they get placed into data(channel 1-8) as x and labels (which gesture) as y
-train_df = train_df[train_df["gesture"].isin(common)]
-test_df = test_df[test_df["gesture"].isin(common)]
+#train_df = train_df[train_df["gesture"]] #.isin(common)]
+#test_df = test_df[test_df["gesture"]] #.isin(common)]
 
-X_train = train_df[channels].to_numpy()
+x_train = train_df[channels].to_numpy()
 y_train = train_df["gesture"].to_numpy()
-X_test = test_df[channels].to_numpy()
-y_test = test_df["gesture"].to_numpy()
+#X_test = test_df[channels].to_numpy()
+#y_test = test_df["gesture"].to_numpy()
 
 train_windows = []
 train_window_labels = []
-for start in range(0, len(X_train) - window_size +1 , step):
-    train_windows.append(X_train[start:start+window_size])
+for start in range(0, len(x_train) - window_size +1 , step):
+    train_windows.append(x_train[start:start+window_size])
     label = np.bincount(y_train[start:start+window_size]).argmax()
     train_window_labels.append(label)
 
-test_windows = []
-test_window_labels = []
-for start in range(0, len(X_test) - window_size +1 , step):
-    test_windows.append(X_test[start:start+window_size])
-    label = np.bincount(y_test[start:start+window_size]).argmax()
-    test_window_labels.append(label)
+
 
 train_windows = np.array(train_windows)
-test_windows = np.array(test_windows) 
-print("Windows created from data")
-# Double checks that there is no unique gestures, could just delete
-assert set(np.unique(y_train)) == set(np.unique(y_test)), (
-    "Train and test sets contain different gestures"
+train_windows, test_windows, train_window_labels, test_window_labels = train_test_split(
+    train_windows, train_window_labels, test_size=0.2, random_state=42, stratify=train_window_labels
 )
 
-print(f"train samples: {len(y_train)}, test samples: {len(y_test)}\n", flush=True)
 
-GP_SUBSAMPLE = 3000  # Gaussian Process limiter as otherwise its to heavy for my computer
+print(f"Windows created: Train {len(train_windows)}, Test: {test_windows}")
+# # Double checks that there is no unique gestures, could just delete
+# assert set(np.unique(train_window_labels)) == set(np.unique(test_window_labels)), (
+#     "Train and test sets contain different gestures"
+# )
+
+print(f"train samples: {len(train_window_labels)}, test samples: {len(test_window_labels)}\n", flush=True)
+
+GP_SUBSAMPLE = 15000  # Gaussian Process limiter as otherwise its to heavy for my computer
 
 results = {}
 confusion_matricies = {}
@@ -146,22 +147,25 @@ for j in wamp_threshold:
             else:
                 clf.fit(x_train, y_train)
             score = clf.score(x_test, y_test) #scores the result and saves it 
-            results[(name,j,i)] = score # adds the score of the current classifier to an array
-            print(f"  done, test accuracy: {score:.3f}", flush=True)
             y_pred = clf.predict(x_test)
+            f1 = f1_score(y_test, y_pred,average="macro")
+            results[(name,j,i)] = (score,f1) # adds the score of the current classifier to an array
+            print(f"  done, test accuracy: {score:.3f}", flush=True)
             cm = confusion_matrix(y_test,y_pred)
             confusion_matricies[(name,j,i)] = cm
+            
+
 
         # prints the scores in order of highest to lowest
 print("\nTest accuracy (trained on all 8 channels):")
-for (name,wamp,ssc), score in sorted(results.items(), key=lambda kv: -kv[1]):
-      print(f"{name:<20} | WAMP: {wamp:<5} | SSC: {ssc:<5} | Accuracy: {score:.3f}")
+for (name,wamp,ssc), (score,f1) in sorted(results.items(), key=lambda kv: -kv[1][0]):
+      print(f"{name:<20} | WAMP: {wamp:<5} | SSC: {ssc:<5} | Accuracy: {score:.3f} | F1: {f1:.3f}")
 print(f"Different configurations tested: {len(results)}")
 
 # Find bedste threshold-kombination for hver model
 best_results = {}
 
-for (name, wamp, ssc), score in results.items():
+for (name, wamp, ssc), (score,f1) in results.items():
     if name not in best_results or score > best_results[name][0]:
         best_results[name] = (score, wamp, ssc)
 
@@ -172,12 +176,12 @@ for name, (score, wamp, ssc) in best_results.items():
 
     disp = ConfusionMatrixDisplay(
         confusion_matrix=cm,
-        display_labels=common
+        display_labels=sorted(train_df["gesture"].unique())
     )
 
     disp.plot(cmap="Blues", values_format="d")
     plt.title(
-        f"{name}\nWAMP: {wamp}, SSC: {ssc}, Accuracy: {score:.3f}"
+        f"{name}\nWAMP: {wamp}, SSC: {ssc}, Accuracy: {score:.3f}, F1: {f1:.3f}"
     )
     plt.tight_layout()
     plt.show()
