@@ -20,17 +20,17 @@ from sklearn.metrics import f1_score
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 
-wamp_threshold = [0.01,0.05,0.1,0.5,1,2,5,10]
-ssc_threshold  = [0.01,0.05,0.1,0.5,1,2,5,10]
+wamp_threshold = [0.01,0.05,0.1,0.5,1,2,5,10,11,12,13,14,15,16,17,18,19,20]
+ssc_threshold  = [0.01,0.05,0.1,0.5,1,2,5,10,11,12,13,14,15,16,17,18,19,20]
 
 # names and classifiers could and probably should be made into the same list but the example that sklearn has does it like this so im not bothering
 names = [
     "Nearest Neighbors",
-    "Linear SVM",
-    "RBF SVM",
+    #"Linear SVM",
+    #"RBF SVM",
     #"Gaussian Process",
     # "Decision Tree",
-     "Random Forest",
+    # "Random Forest",
     # "Neural Net",
     # "AdaBoost",
     # "Naive Bayes",
@@ -39,14 +39,14 @@ names = [
 
 classifiers = [
     KNeighborsClassifier(3),
-    SVC(kernel="linear", C=0.025, random_state=42), 
-    SVC(gamma=1, C=1, random_state=42),
+    #SVC(kernel="linear", C=0.025, random_state=42), 
+    #SVC(gamma=1, C=1, random_state=42),
     #GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42,
     #optimizer="fmin_l_bfgs_b"),
     # DecisionTreeClassifier(max_depth=5, random_state=42),
-     RandomForestClassifier(
-         max_depth=5, n_estimators=10, max_features=1, random_state=42
-     ),
+    # RandomForestClassifier(
+    #     max_depth=5, n_estimators=10, max_features=1, random_state=42
+    # ),
     # MLPClassifier(alpha=1, max_iter=1000, random_state=42),
     # AdaBoostClassifier(random_state=42),
     # GaussianNB(),
