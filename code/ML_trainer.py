@@ -6,6 +6,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score
 from Feature_extraction import feature_extraction
 from sklearn.metrics import confusion_matrix, classification_report
+from sklearn.neighbors import KNeighborsClassifier
 def read_data(data):
 
     df = pd.DataFrame(data)
@@ -19,7 +20,7 @@ windows_ms = 200
 window_size = int((fs * windows_ms) / 1000)
 step = 50
 
-data = pd.read_csv("training_data_test1.csv")
+data = pd.read_csv(fr"C:\Users\jacob\Desktop\UNI\5. Semester\Projekt\final_training_data.csv")
 x, y = read_data(data)
 windows = []
 window_labels = []
@@ -33,7 +34,7 @@ windows = np.array(windows)
 
 features = []
 for window in windows:
-    feat = feature_extraction(window.T)
+    feat = feature_extraction(window.T,15,17)
     #print(feat.shape)
     features.append(feat.flatten())
 x = np.array(features)
@@ -46,32 +47,32 @@ print(f"Feature shape: {x.shape}")
 
 
 
-model = RandomForestClassifier()
+model = KNeighborsClassifier(3,weights="distance")
 model.fit(x, y)
-test_data = pd.read_csv("training_data_test2.csv")
-test_x, test_y = read_data(test_data)
-test_windows = []
-test_labels = []
-for start in range(0, len(test_x) - window_size +1 , step):
-    test_windows.append(test_x[start:start+window_size])
-    label = np.bincount(test_y[start:start+window_size]).argmax()
-    test_labels.append(label)
-test_windows = np.array(test_windows)
+# test_data = pd.read_csv("training_data_test2.csv")
+# test_x, test_y = read_data(test_data)
+# test_windows = []
+# test_labels = []
+# for start in range(0, len(test_x) - window_size +1 , step):
+#     test_windows.append(test_x[start:start+window_size])
+#     label = np.bincount(test_y[start:start+window_size]).argmax()
+#     test_labels.append(label)
+# test_windows = np.array(test_windows)
 
-test_features = []
+# test_features = []
 
-for window in test_windows:
-    test_feat = feature_extraction(window.T)
-    #print(feat.shape)
-    test_features.append(test_feat.flatten())
-x_test = np.array(test_features)
-y_test = np.array(test_labels)
+# for window in test_windows:
+#     test_feat = feature_extraction(window.T,15,17)
+#     #print(feat.shape)
+#     test_features.append(test_feat.flatten())
+# x_test = np.array(test_features)
+# y_test = np.array(test_labels)
 
 
-predictions = model.predict(x_test)
-accuracy = accuracy_score(y_test,predictions)
-print("Accuracy:", accuracy)
+# predictions = model.predict(x_test)
+# accuracy = accuracy_score(y_test,predictions)
+# print("Accuracy:", accuracy)
 print("Classes:", model.classes_)
-print(confusion_matrix(y_test, predictions))
-print(classification_report(y_test, predictions))
-joblib.dump(model, "gesture_model.pkl")
+# print(confusion_matrix(y_test, predictions))
+# print(classification_report(y_test, predictions))
+joblib.dump(model, "Files/final_gesture_model.pkl")
