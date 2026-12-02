@@ -167,12 +167,15 @@ class AdmittanceNode(Node):
             emg_msg = self.emg_buffer.pop(counter)
 
             temp = classification_msg.data
-            if temp == 0 or temp == -1:
-                self.classification = 0
-            elif temp == 1:
+            if temp == 0 or temp == 2:
                 self.classification = 1
-            elif temp == 2:
+
+            elif temp == 1 or temp == 3:
                 self.classification = -1
+
+            elif temp == 4 or temp == -1:
+                self.classification = 0
+
             msg = Int8()
             msg.data = self.classification
             self.publish_direction.publish(msg)

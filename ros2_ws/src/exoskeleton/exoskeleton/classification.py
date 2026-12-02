@@ -57,9 +57,9 @@ class Classification(Node):
     def feature_callback(self, msg):
         self.start = perf_counter_ns()
         self.data = self.restructure_data(msg)
-        flat_data = self.data.flatten()
-        self.get_logger().info(f"Received features with shape: {self.data.shape}")
-        self.get_logger().info(f"Flattened data shape: {flat_data.shape}")
+        flat_data = self.data.flatten().reshape(1, -1)
+        self.get_logger().debug(f"Received features with shape: {self.data.shape}")
+        self.get_logger().debug(f"Flattened data shape: {flat_data.shape}")
         self.counter = msg.counter
         try:
             
@@ -74,7 +74,7 @@ class Classification(Node):
             self.class_ = self.model.classes_[np.argmax(proba)]
         else:
             self.class_ = -1
-            self.get_logger().info("Confidence too low, no class selected.")
+            self.get_logger().warn("Confidence too low, no class selected.")
         self.classification_callback()
 
         

@@ -19,7 +19,7 @@ Classification_Node:
   ros__parameters:
       ML_Model: '/workspace/src/exoskeleton/ML models/final_gesture_model.pkl' 
       Update_rate: 0.05
-      Confidence_threshold: 0.7
+      Confidence_threshold: 0.5
       Subscriber: "/exo/extracted_features"
       Publisher: "/exo/classification"
 

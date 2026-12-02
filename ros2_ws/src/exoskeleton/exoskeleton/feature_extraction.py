@@ -65,7 +65,7 @@ class Feature_extraction(Node):
         try:
             self.feature_publisher.publish(msg)
             self.end = perf_counter_ns()
-            self.get_logger().info(f"Published features with {rows} rows and {cols} columns")
+            self.get_logger().debug(f"Published features with {rows} rows and {cols} columns")
         except Exception as e:
             self.get_logger().error("Failed to publish message")
             self.get_logger().error(f"Error: {e}")
@@ -120,7 +120,7 @@ class Feature_extraction(Node):
         self.counter = msg.counter
         self.features = self.feature_extraction(data)
         self.get_logger().debug("Features extracted")
-        self.get_logger().info("Features shape: " + str(self.features.shape))
+        self.get_logger().debug("Features shape: " + str(self.features.shape))
         self.publish_features()
 
 def main(args=None):
