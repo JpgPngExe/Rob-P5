@@ -7,6 +7,9 @@ from sklearn.metrics import accuracy_score
 from Feature_extraction import feature_extraction
 from sklearn.metrics import confusion_matrix, classification_report
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
 def read_data(data):
 
     df = pd.DataFrame(data)
@@ -49,7 +52,9 @@ print(f"Feature shape: {x.shape}")
 
 
 
-model = KNeighborsClassifier(3,weights="distance")
+model = make_pipeline(StandardScaler(), KNeighborsClassifier(3,weights="distance"))
+
+
 model.fit(x, y)
 # test_data = pd.read_csv("training_data_test2.csv")
 # test_x, test_y = read_data(test_data)

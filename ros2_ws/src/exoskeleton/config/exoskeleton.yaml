@@ -26,8 +26,8 @@ Classification_Node:
 Feature_extraction_Node:
   ros__parameters:
     Extraction_rate: 0.1
-    Wamp_threshold: 1
-    ssc_threshold: 1
+    Wamp_threshold: 15
+    ssc_threshold: 17
     Processed_EMG: "/exo/processed_EMG"
     Extracted_features: "/exo/extracted_features"
 

@@ -25,6 +25,9 @@ class Feature_extraction(Node):
         
         self.get_logger().info("Feature Extraction Node Initiated succesfully")
         self.counter = 0
+        self.get_logger().info(
+            f"WAMP: {self.wamp_threshold}, SSC: {self.ssc_threshold}"
+        )
 
     def restructure_data(self, msg):
         try:
