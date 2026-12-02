@@ -20,25 +20,40 @@ from sklearn.metrics import f1_score
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 
-wamp_threshold = [0.01,0.05,0.1,0.5,1,2,5,10,11,12,13,14,15,16,17,18,19,20]
-ssc_threshold  = [0.01,0.05,0.1,0.5,1,2,5,10,11,12,13,14,15,16,17,18,19,20]
+wamp_threshold = [11,12,13,14,15,16,17]
+ssc_threshold  = [11,12,13,14,15,16,17]
 
 # names and classifiers could and probably should be made into the same list but the example that sklearn has does it like this so im not bothering
 names = [
-    "Nearest Neighbors",
+    # "Nearest Neighbors 3",
+    # "Nearest Neighbors 5",
+    # "Nearest Neighbors 7",
+    "Nearest Neighbors, weights=distance, Brute-force",
+    "Nearest Neighbors, weights=distance, Ball tree",
+    "Nearest Neighbors, weights=distance, Kd tree",
+        
+    # "Nearest Neighbors 5.1",
+    # "Nearest Neighbors 7.1",
     #"Linear SVM",
     #"RBF SVM",
     #"Gaussian Process",
     # "Decision Tree",
-    # "Random Forest",
+    # "Random Forest",q
     # "Neural Net",
     # "AdaBoost",
     # "Naive Bayes",
     # "QDA",
 ]
-
+KNeighborsClassifier()
 classifiers = [
-    KNeighborsClassifier(3),
+    # KNeighborsClassifier(3),
+    # KNeighborsClassifier(5),
+    # KNeighborsClassifier(7),
+    KNeighborsClassifier(3, weights="distance", algorithm='brute'),
+    KNeighborsClassifier(3, weights="distance", algorithm='ball_tree'),
+    KNeighborsClassifier(3, weights="distance", algorithm='kd_tree'),
+    # KNeighborsClassifier(5, weights="distance"),
+    # KNeighborsClassifier(7, weights="distance"),
     #SVC(kernel="linear", C=0.025, random_state=42), 
     #SVC(gamma=1, C=1, random_state=42),
     #GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42,
@@ -61,7 +76,7 @@ step = 50
 
 
 #loads data
-train_df = pd.read_csv(fr"C:\Users\Jacob\Downloads\final_training_data.csv")
+train_df = pd.read_csv(fr"C:\Users\jacob\Desktop\UNI\5. Semester\Projekt\final_training_data.csv")
 #test_df = pd.read_csv(fr"Files/OneDrive_1_1.12.2026/training_data_test2.csv")
 print("Data loaded")
 channels = [f"ch{i}" for i in range(1, 9)]

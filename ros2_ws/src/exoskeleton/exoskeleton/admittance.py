@@ -12,7 +12,7 @@ class AdmittanceNode(Node):
         self.declare_parameter("Virtual_mass", 1.0)
         self.declare_parameter("Base_K", 1.0)
         self.declare_parameter("Max_K", 10.0)
-        self.declare_parameter("Controller_update_rate", 1/10)
+        self.declare_parameter("Controller_update_rate", 0.05)
         self.declare_parameter("Range_of_motion", [-100,100])
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("ROM_buffer", 15)
@@ -61,7 +61,6 @@ class AdmittanceNode(Node):
         self.start = 0.0
         self.stop = 0.0
         
-
         self.publish_motor_command = self.create_publisher(MotionCmd, self.motion_command, self.qos)
         self.publish_angle = self.create_publisher(Float32, self.angle_monitor_topic, self.qos)
         self.publish_direction = self.create_publisher(Int8, self.direction_monitor_topic, self.qos)
@@ -133,7 +132,6 @@ class AdmittanceNode(Node):
             self.stop = perf_counter_ns()
             self.get_logger().debug(f"Publishing: {msg}")
             self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
-
 
     def classification_callback(self, msg):
         counter = msg.counter    
