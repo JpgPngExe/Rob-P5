@@ -55,6 +55,7 @@ THE SOFTWARE.
 #include "MPU6050_6Axis_MotionApps20.h"
 #include "Arduino.h"
 #include <Wire.h>
+#include <sys/time.h>
 
 ESP32Time rtc;
 
@@ -115,6 +116,15 @@ const float G_SI             = 9.80665;   // gravitational acceleration [m/s^2]
 float theta = 0.0;                // S/P angle [rad]
 unsigned long prevTime_us = 0;    // time of previous packet [µs]
 bool firstSample = true;          // first packet has no previous time
+
+
+uint64_t getEspTimeNs() {
+
+    struct timeval tv;
+    gettimeofday(&tv, nullptr);
+
+    return (uint64_t)tv.tv_sec * 1000000000ULL + (uint64_t)tv.tv_usec * 1000ULL;
+}
 
 
 // ================================================================
@@ -230,12 +240,6 @@ void setup() {
         return;
     }
 
-    // Sync the ESP32 internal RTC with the epoch time received.
-    // ESP32Time anchors its millisecond/microsecond counters to this moment.
-    time_t now = time(nullptr);
-    rtc.setTime(now);
-    Serial.println("Time synced over NTP.");
-    
 
     // Wi-Fi is no longer needed
     WiFi.disconnect(true);
@@ -252,8 +256,11 @@ void setup() {
 void loop() {
     // if programming failed, don't try to do anything
     if (!dmpReady) return;
-    // read a packet from FIFO
-    if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer) && mpu2.dmpGetCurrentFIFOPacket(fifoBuffer2)) { // Get the Latest packet
+
+    if (mpu.dmpGetCurrentFIFOPacket(fifoBuffer) &&
+        mpu2.dmpGetCurrentFIFOPacket(fifoBuffer2)) {
+
+        uint64_t timestamp = getEspTimeNs();
 
         // -------------------------------------------------------------
         // INPUT: Read raw gyro and accelerometer from DMP packets
@@ -348,7 +355,9 @@ void loop() {
         Serial.print(",");
         Serial.print(theta, 5);
         Serial.print(",");
-        Serial.printf("%lu.%06lu\n", rtc.getLocalEpoch(), rtc.getMicros());
+        Serial.printf("%llu\n", 
+            (unsigned long long)timestamp)
+        ;
         
 
 
