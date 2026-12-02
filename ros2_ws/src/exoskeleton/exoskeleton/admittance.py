@@ -2,7 +2,7 @@ import rclpy
 import numpy as np
 from rclpy.node import Node
 from candle_ros2.msg import MotionCmd
-from std_msgs.msg import Float32
+from std_msgs.msg import Float32, Int8
 from interfaces.msg import Int8WithCounter, IMU, MultiArray
 from scipy.spatial.transform import Rotation
 from time import perf_counter_ns
@@ -22,6 +22,10 @@ class AdmittanceNode(Node):
         self.declare_parameter("IMU", "/exo/synced_IMU")
         self.declare_parameter("EMG", "/exo/processed_EMG")
         self.declare_parameter("Damping_ratio_factor", 20)
+        self.declare_parameter("Angle_monitor_topic", "/exo/angle_monitor")
+        self.declare_parameter("Direction_monitor_topic", "/exo/direction_monitor")
+        self.declare_parameter("EMG_RMS_monitor_topic", "/exo/emg_RMS_monitor")
+
 
         self.M = self.get_parameter("Virtual_mass").value
         self.base_K = self.get_parameter("Base_K").value
@@ -36,7 +40,9 @@ class AdmittanceNode(Node):
         self.imu_topic = self.get_parameter("IMU").value
         self.emg_topic = self.get_parameter("EMG").value
         self.damping_ratio_factor = self.get_parameter("Damping_ratio_factor").value
-        
+        self.angle_monitor_topic = self.get_parameter("Angle_monitor_topic").value
+        self.direction_monitor_topic = self.get_parameter("Direction_monitor_topic").value
+        self.emg_rms_monitor_topic = self.get_parameter("EMG_RMS_monitor_topic").value
         self.tau = 0.0
         self.D= 1.0
         self.K = 0.0
@@ -51,13 +57,16 @@ class AdmittanceNode(Node):
         self.imu_buffer = {}
         self.emg_buffer = {}
         self.theta_measured = 0.0
-
+        self.outof_range = False
         self.start = 0.0
         self.stop = 0.0
         
 
         self.publish_motor_command = self.create_publisher(MotionCmd, self.motion_command, self.qos)
-
+        self.publish_angle = self.create_publisher(Float32, self.angle_monitor_topic, self.qos)
+        self.publish_direction = self.create_publisher(Int8, self.direction_monitor_topic, self.qos)
+        self.publish_emg_rms = self.create_publisher(Float32, self.emg_rms_monitor_topic, self.qos)
+        
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
         self.imu_subscriber = self.create_subscription(IMU, self.imu_topic, self.imu_callback, self.qos)
         self.processed_emg_subscriber = self.create_subscription(MultiArray, self.emg_topic, self.emg_callback, self.qos)
@@ -81,8 +90,26 @@ class AdmittanceNode(Node):
         else:
             self.K = 0.0
             self.D= self.damping_ratio_factor * self.M
-        
-
+        if dist_lower < 0.0:
+            self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[0]):.2f}") 
+            msg = MotionCmd()
+            msg.device_ids = [17]
+            msg.target_position = [0.1]
+            msg.target_velocity = [self.vel]
+            msg.target_torque = [0.0]
+            self.publish_motor_command.publish(msg)
+            self.outof_range = True
+        elif dist_upper < 0.0:
+            self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[1]):.2f}")
+            msg = MotionCmd()
+            msg.device_ids = [17]
+            msg.target_position = [0.0]
+            msg.target_velocity = [-0.1]
+            msg.target_torque = [0.0]
+            self.publish_motor_command.publish(msg)
+            self.outof_range = True
+        else:
+            self.outof_range = False
     def admittance(self):
         self.theta_last = self.theta_prev
         self.theta_prev = self.theta
@@ -96,15 +123,16 @@ class AdmittanceNode(Node):
     def motor_timer_callback(self):
         self.update_parameters()
         self.admittance()
-        msg = MotionCmd()
-        msg.device_ids = [17]
-        msg.target_position = [0.0]
-        msg.target_velocity = [self.vel]
-        msg.target_torque = [0.0]
-        self.publish_motor_command.publish(msg)
-        self.stop = perf_counter_ns()
-        self.get_logger().debug(f"Publishing: {msg}")
-        self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
+        if self.outof_range == False:
+            msg = MotionCmd()
+            msg.device_ids = [17]
+            msg.target_position = [0.0]
+            msg.target_velocity = [self.vel]
+            msg.target_torque = [0.0]
+            self.publish_motor_command.publish(msg)
+            self.stop = perf_counter_ns()
+            self.get_logger().debug(f"Publishing: {msg}")
+            self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
 
 
     def classification_callback(self, msg):
@@ -147,14 +175,22 @@ class AdmittanceNode(Node):
                 self.classification = 1
             elif temp == 2:
                 self.classification = -1
-
+            msg = Int8()
+            msg.data = self.classification
+            self.publish_direction.publish(msg)
             q = imu_msg.imu.orientation
             r = Rotation.from_quat([q.x,q.y,q.z,q.w])
             roll = r.as_euler('xyz', degrees=False)[0]
             self.theta_measured = roll
+            msg = Float32()
+            msg.data = np.rad2deg(roll)
+            self.publish_angle.publish(msg)
 
             emg_data = self.restructure_data(emg_msg)
+            msg = Float32()
             intensity = np.mean(np.sqrt(np.mean(emg_data ** 2, axis=1)), axis=0)
+            msg.data = intensity
+            self.publish_emg_rms.publish(msg)
             self.tau = intensity * self.classification
             self.get_logger().debug(f"Synced Counter: {counter}, Classification: {self.classification}, Roll: {np.rad2deg(self.theta_measured)} deg, Intensity (RMS): {intensity}")
         

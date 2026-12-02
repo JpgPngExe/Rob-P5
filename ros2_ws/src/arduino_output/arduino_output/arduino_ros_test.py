@@ -44,8 +44,8 @@ class SerialPublisher(Node):
         except ValueError:
             self.get_logger().warning(f"Invalid serial data: {text!r}")
             return
-        if len(values) != 11:
-            self.get_logger().warning(f"Expected 11 values, got {len(values)}")
+        if len(values) != 6:
+            self.get_logger().warning(f"Expected 6 values, got {len(values)}")
             return
     
         msg = IMU()
@@ -53,14 +53,8 @@ class SerialPublisher(Node):
         msg.imu.orientation.y = float(values[1])
         msg.imu.orientation.z = float(values[2])
         msg.imu.orientation.w = float(values[3])
-        msg.imu.angular_velocity.x = float(values[4])
-        msg.imu.angular_velocity.y = float(values[5])
-        msg.imu.angular_velocity.z = float(values[6])
-        msg.imu.linear_acceleration.x = float(values[7])
-        msg.imu.linear_acceleration.y = float(values[8])
-        msg.imu.linear_acceleration.z = float(values[9])
         elapsed_time = (self.get_ros_time_ns() - self.start_time) / 1e9  # Convert to seconds
-        epoch = float(values[10])
+        epoch = float(values[5])
         epoch = epoch + (0.00915) * elapsed_time * 1e6  # Adjust for drift
         stamp = Time()
         stamp.sec = math.floor(epoch)
