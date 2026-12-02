@@ -57,10 +57,13 @@ class Classification(Node):
     def feature_callback(self, msg):
         self.start = perf_counter_ns()
         self.data = self.restructure_data(msg)
+        flat_data = self.data.flatten()
+        self.get_logger().info(f"Received features with shape: {self.data.shape}")
+        self.get_logger().info(f"Flattened data shape: {flat_data.shape}")
         self.counter = msg.counter
         try:
             
-            proba = self.model.predict_proba(self.data.flatten().reshape(1, -1))[0]
+            proba = self.model.predict_proba(flat_data)[0]
             
         except Exception as e:
             self.get_logger().error(f"ERROR: {e}")

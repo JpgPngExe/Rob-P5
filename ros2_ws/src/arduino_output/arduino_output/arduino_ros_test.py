@@ -24,12 +24,12 @@ class SerialPublisher(Node):
         self.publisher = self.create_publisher(IMU,'/imu/raw_imu', 10)
         self.timer = self.create_timer(timer_period, self.timer_callback)
         self.get_logger().info("Serial node initialized")
-        self.start_time = self.get_ros_time_ns()
+        self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
 
 
 
     def timer_callback(self):
-        now_ns = time.time_ns()
+        now_ns = self.get_clock().now().nanoseconds
         line = self.arduinoData.readline()
         while self.arduinoData.in_waiting > 0:
             new_line = self.arduinoData.readline()
@@ -53,9 +53,9 @@ class SerialPublisher(Node):
         msg.imu.orientation.y = float(values[1])
         msg.imu.orientation.z = float(values[2])
         msg.imu.orientation.w = float(values[3])
-        elapsed_time = (self.get_ros_time_ns() - self.start_time) / 1e9  # Convert to seconds
-        epoch = float(values[5])
-        epoch = epoch + (0.00915) * elapsed_time * 1e6  # Adjust for drift
+        elapsed_time = (self.get_clock().now().nanoseconds - self.start_time) / 1e9  # Convert to seconds
+        epoch = float(values[5]) / 1e9 # convert to seconds
+        epoch = epoch + (0.00915) * elapsed_time / 1e3  # Adjust for drift
         stamp = Time()
         stamp.sec = math.floor(epoch)
         stamp.nanosec = math.floor((epoch - stamp.sec) * 1e9)

@@ -134,7 +134,7 @@ class signal_processing(Node):
 
         try:
             rows, cols, values = self.prepare_data(self.buffer)
-
+            self.get_logger().debug(f'Preparing to publish EMG window with {rows} rows and {cols} columns')
             msg = MultiArray()
             msg.rows = rows
             msg.cols = cols
@@ -142,7 +142,7 @@ class signal_processing(Node):
             msg.counter = header
             self.processed_emg_publisher.publish(msg)
             self.end = perf_counter_ns()
-            self.get_logger().debug(f'Published EMG window with {rows} rows and {cols} columns')
+            self.get_logger().info(f'Published EMG window with {rows} rows and {cols} columns')
             self.get_logger().debug(f"Signal Processing node cycle time: ({((self.end - self.start)*1e6):.3f} ms")
 
         except Exception as e:

@@ -34,6 +34,7 @@ windows = np.array(windows)
 
 features = []
 for window in windows:
+    print(f"Processing window with shape: {window.shape}")
     feat = feature_extraction(window.T,15,17)
     #print(feat.shape)
     features.append(feat.flatten())

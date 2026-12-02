@@ -7,8 +7,8 @@ class Feature_extraction(Node):
     def __init__(self):
         super().__init__('Feature_extraction_Node')
         self.declare_parameter("Extraction_rate", 0.1)
-        self.declare_parameter("Wamp_threshold", 1)
-        self.declare_parameter("ssc_threshold", 1)
+        self.declare_parameter("Wamp_threshold", 17)
+        self.declare_parameter("ssc_threshold", 15)
         self.declare_parameter("Processed_EMG", "/exo/processed_EMG")
         self.declare_parameter("Extracted_features", "/exo/extracted_features")
         
@@ -65,12 +65,14 @@ class Feature_extraction(Node):
         try:
             self.feature_publisher.publish(msg)
             self.end = perf_counter_ns()
+            self.get_logger().info(f"Published features with {rows} rows and {cols} columns")
         except Exception as e:
             self.get_logger().error("Failed to publish message")
             self.get_logger().error(f"Error: {e}")
             raise
 
     def feature_extraction(self,window):
+        self.get_logger().debug("window shape: " + str(window.shape))
         features = np.zeros((window.shape[0], 4))
         for idx, channel in enumerate(window):
             try:
@@ -118,6 +120,7 @@ class Feature_extraction(Node):
         self.counter = msg.counter
         self.features = self.feature_extraction(data)
         self.get_logger().debug("Features extracted")
+        self.get_logger().info("Features shape: " + str(self.features.shape))
         self.publish_features()
 
 def main(args=None):
