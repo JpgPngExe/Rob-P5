@@ -11,24 +11,21 @@ class Classification(Node):
         super().__init__("Classification_Node")
         
         self.declare_parameter("ML_Model", "")
-        self.declare_parameter("QOS", 10)
-        self.declare_parameter("Update_rate", 0.05)
+        self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("Confidence_threshold", 0.7)
-        self.declare_parameter("Subscriber", "/exo/extracted_features")
-        self.declare_parameter("Publisher", "/exo/classification")
+        self.declare_parameter("Feature_extraction_topic", "/exo/extracted_features")
+        self.declare_parameter("Classification_topic", "/exo/classification")
 
         
         self.model = load(self.get_parameter("ML_Model").value)
-        self.QOS = self.get_parameter("QOS").value
-        self.timer = self.get_parameter("Update_rate").value
+        self.qos = self.get_parameter("Quality_of_service").value
         self.confidence_threshold = self.get_parameter("Confidence_threshold").value
-        self.subscriber_topic = self.get_parameter("Subscriber").value
-        self.publisher_topic = self.get_parameter("Publisher").value
+        self.subscriber_topic = self.get_parameter("Feature_extraction_topic").value
+        self.publisher_topic = self.get_parameter("Classification_topic").value
 
 
-        self.subcriber_ = self.create_subscription(MultiArray, self.subscriber_topic,self.feature_callback, self.QOS)
-        self.publisher_ = self.create_publisher(Int8WithCounter, self.publisher_topic, self.QOS)
-        #self.classification_timer = self.create_timer(self.timer,  self.classification_callback)
+        self.subcriber_ = self.create_subscription(MultiArray, self.subscriber_topic,self.feature_callback, self.qos)
+        self.publisher_ = self.create_publisher(Int8WithCounter, self.publisher_topic, self.qos)
         self.get_logger().info(f"Classification node initialized with model: {self.get_parameter('ML_Model').value}")
 
 
@@ -85,9 +82,14 @@ class Classification(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = Classification()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

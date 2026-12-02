@@ -9,7 +9,6 @@ import numpy as np
 class SerialPublisher(Node):
     def __init__(self):
         super().__init__("arduino_output")
-        timer_period = 0.05  # seconds
         try:
             self.arduinoData = serial.Serial('/dev/ttyACM0',115200,)
             self.get_logger().info("Connected to ESP32 on /dev/ttyACM0")
@@ -20,9 +19,19 @@ class SerialPublisher(Node):
             except serial.SerialException as e:
                 self.get_logger().error(f"Failed to connect ESP32: {e}")
                 raise
+
+
+        self.declare_parameter("Timer_period", 0.05)
+        self.declare_parameter("IMU_topic", '/imu/raw_imu')
+        self.declare_parameter("Quality_of_service", 10)
+
+        self.timer_period = self.get_parameter("Timer_period").value
+        self.imu_topic = self.get_parameter("IMU_topic").value
+        self.qos = self.get_parameter("Quality_of_service").value
+        
         # Create publisher for arduino output
-        self.publisher = self.create_publisher(IMU,'/imu/raw_imu', 10)
-        self.timer = self.create_timer(timer_period, self.timer_callback)
+        self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
+        self.timer = self.create_timer(self.timer_period, self.timer_callback)
         self.get_logger().info("Serial node initialized")
         self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
 
@@ -69,10 +78,15 @@ class SerialPublisher(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    serial_node = SerialPublisher()
-    rclpy.spin(serial_node)
-    serial_node.destroy_node()
-    rclpy.shutdown()
+    node = SerialPublisher()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

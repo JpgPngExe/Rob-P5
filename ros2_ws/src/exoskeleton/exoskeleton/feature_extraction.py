@@ -6,21 +6,21 @@ from time import perf_counter_ns
 class Feature_extraction(Node):
     def __init__(self):
         super().__init__('Feature_extraction_Node')
-        self.declare_parameter("Extraction_rate", 0.1)
         self.declare_parameter("Wamp_threshold", 17)
         self.declare_parameter("ssc_threshold", 15)
-        self.declare_parameter("Processed_EMG", "/exo/processed_EMG")
-        self.declare_parameter("Extracted_features", "/exo/extracted_features")
+        self.declare_parameter("Quality_of_service", 10)
+        self.declare_parameter("Processed_EMG_topic", "/exo/processed_EMG")
+        self.declare_parameter("Feature_extraction_topic", "/exo/extracted_features")
         
-        self.timer_period = self.get_parameter("Extraction_rate").value
         self.wamp_threshold = self.get_parameter("Wamp_threshold").value
         self.ssc_threshold = self.get_parameter("ssc_threshold").value
-        self.data_input = self.get_parameter("Processed_EMG").value
-        self.data_output = self.get_parameter("Extracted_features").value
+        self.qos = self.get_parameter("Quality_of_service").value
+
+        self.data_input = self.get_parameter("Processed_EMG_topic").value
+        self.data_output = self.get_parameter("Feature_extraction_topic").value
         
         self.data_subscriber = self.create_subscription(MultiArray, self.data_input, self.emg_callback, 10)
-        #self.feature_timer = self.create_timer(self.timer_period, self.publish_features)
-        self.feature_publisher = self.create_publisher(MultiArray, self.data_output,10)
+        self.feature_publisher = self.create_publisher(MultiArray, self.data_output, self.qos)
         self.features = None
         
         self.get_logger().info("Feature Extraction Node Initiated succesfully")
@@ -129,9 +129,14 @@ class Feature_extraction(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = Feature_extraction()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

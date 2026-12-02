@@ -22,14 +22,15 @@ class read_emg(Node):
         self.timestamp_channel = BoardShim.get_timestamp_channel(BoardIds.MINDROVE_WIFI_BOARD) # Get the index of the timestamp channel
         
         # Declare parameters for sampling rate and output topic
-        self.declare_parameter('output_topic', '/exo/raw_EMG')
-        self.declare_parameter('read_period', 0.05)
-        self.declare_parameter('node_test', False)
-
+        self.declare_parameter('Output_topic', '/exo/raw_EMG')
+        self.declare_parameter('Read_period', 0.05)
+        self.declare_parameter('Node_test', False)
+        self.declare_parameter("Quality_of_service")
         # Get the parameter values
-        self.output_topic = self.get_parameter('output_topic').get_parameter_value().string_value
-        self.read_period = self.get_parameter('read_period').get_parameter_value().double_value
-        self.node_test = self.get_parameter('node_test').get_parameter_value().bool_value
+        self.qos = self.get_parameter("Quality_of_service").value
+        self.output_topic = self.get_parameter('Output_topic').get_parameter_value().string_value
+        self.read_period = self.get_parameter('Read_period').get_parameter_value().double_value
+        self.node_test = self.get_parameter('Node_test').get_parameter_value().bool_value
 
         # Create a publisher for the EMG data
         self.board_id = BoardIds.MINDROVE_WIFI_BOARD
@@ -55,10 +56,10 @@ class read_emg(Node):
         self.raw_emg_publisher = self.create_publisher(
             MultiArrayTime, 
             self.output_topic, 
-            10
+            self.qos
         )
 
-        self.offset_publisher = self.create_publisher(Float64, '/exo/emg_offset', 10)
+        self.offset_publisher = self.create_publisher(Float64, '/exo/emg_offset', self.qos)
 
         if self.node_test:
             self.test_connect_mindrove()

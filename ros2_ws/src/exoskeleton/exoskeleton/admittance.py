@@ -17,11 +17,12 @@ class AdmittanceNode(Node):
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("ROM_buffer", 15)
         self.declare_parameter("Factor_coefficient", 0.5)
-        self.declare_parameter("Motion_command_topic", "/md/motion_command")
-        self.declare_parameter("Classification", "/exo/classification")
-        self.declare_parameter("IMU", "/exo/synced_IMU")
-        self.declare_parameter("EMG", "/exo/processed_EMG")
         self.declare_parameter("Damping_ratio_factor", 20)
+
+        self.declare_parameter("Motion_command_topic", "/md/motion_command")
+        self.declare_parameter("Classification_topic", "/exo/classification")
+        self.declare_parameter("IMU_topic", "/exo/synced_IMU")
+        self.declare_parameter("EMG_topic", "/exo/processed_EMG")
         self.declare_parameter("Angle_monitor_topic", "/exo/angle_monitor")
         self.declare_parameter("Direction_monitor_topic", "/exo/direction_monitor")
         self.declare_parameter("EMG_RMS_monitor_topic", "/exo/emg_RMS_monitor")
@@ -36,9 +37,9 @@ class AdmittanceNode(Node):
         self.buffer = np.deg2rad(self.get_parameter("ROM_buffer").value)
         self.factor_coefficient = self.get_parameter("Factor_coefficient").value
         self.motion_command = self.get_parameter("Motion_command_topic").value
-        self.classification_topic = self.get_parameter("Classification").value
-        self.imu_topic = self.get_parameter("IMU").value
-        self.emg_topic = self.get_parameter("EMG").value
+        self.classification_topic = self.get_parameter("Classification_topic").value
+        self.imu_topic = self.get_parameter("IMU_topic").value
+        self.emg_topic = self.get_parameter("EMG_topic").value
         self.damping_ratio_factor = self.get_parameter("Damping_ratio_factor").value
         self.angle_monitor_topic = self.get_parameter("Angle_monitor_topic").value
         self.direction_monitor_topic = self.get_parameter("Direction_monitor_topic").value
@@ -197,12 +198,15 @@ class AdmittanceNode(Node):
         
 def main(args=None):
     rclpy.init(args=args)
-
     node = AdmittanceNode()
-    rclpy.spin(node)
-    
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 if __name__ == '__main__':
     main()

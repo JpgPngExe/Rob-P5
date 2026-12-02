@@ -13,15 +13,17 @@ class signal_processing(Node):
         self.n_channels = 8                                                              # Number of EMG channels
         self.counter = 0.0
         # Declare parameters for topics and segmentation
-        self.declare_parameter('input_topic', '/exo/synced_EMG')
-        self.declare_parameter('output_topic', '/exo/processed_EMG')
-        self.declare_parameter('window_ms', 200.0)     # Length of each window in ms
+        self.declare_parameter('Synced_EMG_topic', '/exo/synced_EMG')
+        self.declare_parameter('Processed_EMG_topic', '/exo/processed_EMG')
+        self.declare_parameter('Window_ms', 200.0)     # Length of each window in ms
+        self.declare_parameter("Quality_of_service", 10)
         #self.declare_parameter('increment_ms', 50.0)   # Time between two windows in ms (50 ms = 20 Hz)
 
         # Get the parameter values
-        self.input_topic = self.get_parameter('input_topic').get_parameter_value().string_value
-        self.output_topic = self.get_parameter('output_topic').get_parameter_value().string_value
-        window_ms = self.get_parameter('window_ms').get_parameter_value().double_value
+        self.input_topic = self.get_parameter('Synced_EMG_topic').get_parameter_value().string_value
+        self.output_topic = self.get_parameter('Processed_EMG_topic').get_parameter_value().string_value
+        window_ms = self.get_parameter('Window_ms').get_parameter_value().double_value
+        self.qos = self.get_parameter("Quality_of_service").value
         #increment_ms = self.get_parameter('increment_ms').get_parameter_value().double_value
 
         # Convert the window length from ms to samples
@@ -38,14 +40,14 @@ class signal_processing(Node):
             MultiArray,
             self.input_topic,
             self.process_emg_callback,
-            10
+            self.qos
         )
 
         # Create a publisher for the processed EMG windows
         self.processed_emg_publisher = self.create_publisher(
             MultiArray,
             self.output_topic,
-            10
+            self.qos
         )
 
         ## Create a timer that publishes the latest window at every increment
