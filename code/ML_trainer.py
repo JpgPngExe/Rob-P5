@@ -10,9 +10,10 @@ from sklearn.neighbors import KNeighborsClassifier
 def read_data(data):
 
     df = pd.DataFrame(data)
-
-    x = df[["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
-    y = df["gesture"].to_numpy()
+    id = 1
+    x = df.loc[df['participant_id'] == id, ["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
+    #x = df[["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
+    y = df.loc[df['participant_id'] == id, "gesture"].to_numpy()
     return x, y
 
 fs = 500
@@ -36,7 +37,7 @@ features = []
 for window in windows:
     print(f"Processing window with shape: {window.shape}")
     feat = feature_extraction(window.T,15,17)
-    #print(feat.shape)
+    print("Feature shape: ",feat.shape)
     features.append(feat.flatten())
 x = np.array(features)
 y = np.array(window_labels)
@@ -76,4 +77,4 @@ model.fit(x, y)
 print("Classes:", model.classes_)
 # print(confusion_matrix(y_test, predictions))
 # print(classification_report(y_test, predictions))
-joblib.dump(model, "Files/final_gesture_model.pkl")
+joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models")
