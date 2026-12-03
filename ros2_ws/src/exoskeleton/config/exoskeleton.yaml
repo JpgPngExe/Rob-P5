@@ -27,7 +27,7 @@ Classification_Node:
       Confidence_threshold: 0.5
       Feature_extraction_topic: "/exo/extracted_features"
       Classification_topic: "/exo/classification"
-
+      Classification_probability_topic: "/exo/classification_probability"
 Feature_extraction_Node:
   ros__parameters:
     Wamp_threshold: 15

@@ -15,15 +15,16 @@ class Classification(Node):
         self.declare_parameter("Confidence_threshold", 0.7)
         self.declare_parameter("Feature_extraction_topic", "/exo/extracted_features")
         self.declare_parameter("Classification_topic", "/exo/classification")
-
+        self.declare_parameter("Classification_probability_topic", "/exo/classification_probability")
         
         self.model = load(self.get_parameter("ML_Model").value)
         self.qos = self.get_parameter("Quality_of_service").value
         self.confidence_threshold = self.get_parameter("Confidence_threshold").value
         self.subscriber_topic = self.get_parameter("Feature_extraction_topic").value
         self.publisher_topic = self.get_parameter("Classification_topic").value
+        self.classification_probability_topic = self.get_parameter("Classification_probability_topic").value
 
-
+        self.classification_probability_publisher = self.create_publisher(MultiArray, self.classification_probability_topic, self.qos)
         self.subcriber_ = self.create_subscription(MultiArray, self.subscriber_topic,self.feature_callback, self.qos)
         self.publisher_ = self.create_publisher(Int8WithCounter, self.publisher_topic, self.qos)
         self.get_logger().info(f"Classification node initialized with model: {self.get_parameter('ML_Model').value}")
@@ -51,6 +52,12 @@ class Classification(Node):
         self.end = perf_counter_ns()
         self.get_logger().debug(f"Classification node cycle time: ({((self.end - self.start)*1e6):.3f} ms")
 
+    def probability_callback(self, proba):
+        msg = MultiArray()
+        msg.data = proba.tolist()
+        msg.counter = self.counter
+        self.classification_probability_publisher.publish(msg)
+
     def feature_callback(self, msg):
         self.start = perf_counter_ns()
         self.data = self.restructure_data(msg)
@@ -73,6 +80,7 @@ class Classification(Node):
             self.class_ = -1
             self.get_logger().warn("Confidence too low, no class selected.")
         self.classification_callback()
+        self.probability_callback(proba)
 
         
 

@@ -6,8 +6,8 @@ from time import perf_counter_ns
 class Feature_extraction(Node):
     def __init__(self):
         super().__init__('Feature_extraction_Node')
-        self.declare_parameter("Wamp_threshold", 17)
-        self.declare_parameter("ssc_threshold", 15)
+        self.declare_parameter("Wamp_threshold", 15)
+        self.declare_parameter("ssc_threshold", 17)
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("Processed_EMG_topic", "/exo/processed_EMG")
         self.declare_parameter("Feature_extraction_topic", "/exo/extracted_features")
