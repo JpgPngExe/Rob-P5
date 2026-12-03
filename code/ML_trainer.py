@@ -10,13 +10,18 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+
+single_user = False
+id = 1
 def read_data(data):
 
     df = pd.DataFrame(data)
-    id = 1
-    x = df.loc[df['participant_id'] == id, ["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
-    #x = df[["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
-    y = df.loc[df['participant_id'] == id, "gesture"].to_numpy()
+    if single_user:
+        x = df.loc[df['participant_id'] == id, ["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
+        y = df.loc[df['participant_id'] == id, "gesture"].to_numpy()
+    else:
+        x = df[["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
+        y = df["gesture"].to_numpy()
     return x, y
 
 fs = 500
@@ -32,7 +37,6 @@ for start in range(0, len(x) - window_size +1 , step):
     windows.append(x[start:start+window_size])
     label = np.bincount(y[start:start+window_size]).argmax()
     window_labels.append(label)
-    #print(start)
 
 windows = np.array(windows)
 
@@ -82,4 +86,8 @@ model.fit(x, y)
 print("Classes:", model.classes_)
 # print(confusion_matrix(y_test, predictions))
 # print(classification_report(y_test, predictions))
-joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models")
+
+if single_user:
+    joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models\gesture_model_id_{id}")
+else:
+    joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models\gesture_model")
