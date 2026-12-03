@@ -88,6 +88,6 @@ print("Classes:", model.classes_)
 # print(classification_report(y_test, predictions))
 
 if single_user:
-    joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models\gesture_model_id_{id}")
+    joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models\gesture_model_id_{id}.pkl")
 else:
-    joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models\gesture_model")
+    joblib.dump(model, fr"C:\Users\jacob\Documents\GitHub\Rob-P5\ros2_ws\src\exoskeleton\ML models\gesture_model.pkl")
