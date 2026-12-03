@@ -3,7 +3,7 @@ from numba import njit
 from time import perf_counter
 
 @njit
-def feature_extraction(window, threshold_wilson, threshold_ssc):
+def feature_extraction(window, threshold_wamp, threshold_ssc):
     features = np.zeros((window.shape[0], 4))
     for idx, channel in enumerate(window):
         mav = np.mean(np.abs(channel)) #Mean absolute value
@@ -11,7 +11,7 @@ def feature_extraction(window, threshold_wilson, threshold_ssc):
 
         wamp = 0
         for i in range(len(channel) -1):
-            if (np.abs(channel[i] - channel[i+1])) > threshold_wilson:
+            if (np.abs(channel[i] - channel[i+1])) > threshold_wamp:
                 wamp +=1
                 
         ssc = 0
