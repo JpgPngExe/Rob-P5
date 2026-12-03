@@ -25,7 +25,7 @@ class read_emg(Node):
         self.declare_parameter('Output_topic', '/exo/raw_EMG')
         self.declare_parameter('Read_period', 0.05)
         self.declare_parameter('Node_test', False)
-        self.declare_parameter("Quality_of_service")
+        self.declare_parameter("Quality_of_service", 10)
         # Get the parameter values
         self.qos = self.get_parameter("Quality_of_service").value
         self.output_topic = self.get_parameter('Output_topic').get_parameter_value().string_value
