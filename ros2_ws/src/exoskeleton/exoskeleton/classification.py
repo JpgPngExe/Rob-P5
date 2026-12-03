@@ -13,6 +13,7 @@ class Classification(Node):
         self.declare_parameter("ML_Model", "")
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("Confidence_threshold", 0.7)
+        self.declare_parameter("Margin_threshold", 0.1)
         self.declare_parameter("Feature_extraction_topic", "/exo/extracted_features")
         self.declare_parameter("Classification_topic", "/exo/classification")
         self.declare_parameter("Classification_probability_topic", "/exo/classification_probability")
@@ -20,6 +21,7 @@ class Classification(Node):
         self.model = load(self.get_parameter("ML_Model").value)
         self.qos = self.get_parameter("Quality_of_service").value
         self.confidence_threshold = self.get_parameter("Confidence_threshold").value
+        self.margin_threshold = self.get_parameter("Margin_threshold").value
         self.subscriber_topic = self.get_parameter("Feature_extraction_topic").value
         self.publisher_topic = self.get_parameter("Classification_topic").value
         self.classification_probability_topic = self.get_parameter("Classification_probability_topic").value
@@ -68,13 +70,15 @@ class Classification(Node):
         try:
             
             proba = self.model.predict_proba(flat_data)[0]
+            sorted_probs = np.sort(proba)
+            margin = sorted_probs[0] - sorted_probs[1]
             
         except Exception as e:
             self.get_logger().error(f"ERROR: {e}")
             self.get_logger().error("Prediction failed")
             self.get_logger().error(f"Data shape {self.data.shape}")
             raise
-        if np.max(proba) >= self.confidence_threshold:
+        if margin >= self.margin_threshold:
             self.class_ = self.model.classes_[np.argmax(proba)]
         else:
             self.class_ = -1

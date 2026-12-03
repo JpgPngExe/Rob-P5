@@ -12,16 +12,16 @@ from sklearn.preprocessing import StandardScaler
 import os
 
 
-single_user = False
-id = [1,2,3,4,5]
+single_user = True
+id = [5]
 x_lst = []
 y_lst = []
 def read_data(data):
 
     df = pd.DataFrame(data)
     for idx in id:
-        x = df.loc[df['participant_id'] == idx, ["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
-        y = df.loc[df['participant_id'] == idx, "gesture"].to_numpy()
+        x = df.loc[(df['participant_id'] == idx) & (df['gesture'] != 0) & (df['gesture'] != 1), ["ch1","ch2","ch3","ch4","ch5","ch6","ch7","ch8"]].to_numpy()
+        y = df.loc[(df['participant_id'] == idx) & (df['gesture'] != 0) & (df['gesture'] != 1), "gesture"].to_numpy()
         x_lst.append(x)
         y_lst.append(y)
     
