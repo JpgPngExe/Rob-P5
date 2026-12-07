@@ -70,7 +70,7 @@ class Classification(Node):
         try:
             
             proba = self.model.predict_proba(flat_data)[0]
-            sorted_probs = np.sort(proba, descending=True)
+            sorted_probs = np.sort(proba)[::-1]
             margin = sorted_probs[0] - sorted_probs[1]
             
         except Exception as e:
