@@ -180,6 +180,7 @@ class AdmittanceNode(Node):
             msg = Int8()
             msg.data = self.classification
             self.publish_direction.publish(msg)
+            
             q = imu_msg.imu.orientation
             r = Rotation.from_quat([q.x,q.y,q.z,q.w])
             roll = r.as_euler('xyz', degrees=False)[0]

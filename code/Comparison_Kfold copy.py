@@ -21,8 +21,8 @@ import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from time import perf_counter_ns
 import time
-wamp_threshold = np.arange(1,25)
-ssc_threshold  = np.arange(1,25)
+wamp_threshold = np.arange(1,51)
+ssc_threshold  = np.arange(1,51)
 total_start_time = perf_counter_ns()
 from tqdm import tqdm
 # names and classifiers could and probably should be made into the same list but the example that sklearn has does it like this so im not bothering
@@ -35,18 +35,19 @@ names = [
     # "Nearest Neighbors, weights=distance, Ball tree",
     # "Nearest Neighbors, weights=distance, Kd tree",
         
-     "Nearest Neighbors 5.1",
-     "Nearest Neighbors 7.1",
-    #"Linear SVM",
-    #"RBF SVM",
+    # "Nearest Neighbors 5.1",
+    # "Nearest Neighbors 7.1",
+    "Linear SVM",
+    "RBF SVM",
     #"Gaussian Process",
-    # "Decision Tree",
-    # "Random Forest",
+     "Decision Tree",
+     "Random Forest",
     # "Neural Net",
     # "AdaBoost",
-    # "Naive Bayes",
+     "Naive Bayes",
     # "QDA",
 ]
+
 KNeighborsClassifier()
 classifiers = [
     KNeighborsClassifier(3, weights='distance', n_jobs=-1),
@@ -55,19 +56,19 @@ classifiers = [
     # KNeighborsClassifier(3, weights="distance", algorithm='brute'),
     # KNeighborsClassifier(3, weights="distance", algorithm='ball_tree'),
     # KNeighborsClassifier(3, weights="distance", algorithm='kd_tree'),
-     KNeighborsClassifier(5, weights="distance", n_jobs=-1),
-     KNeighborsClassifier(7, weights="distance", n_jobs=-1),
-    #SVC(kernel="linear", C=0.025, random_state=42), 
-    #SVC(gamma=1, C=1, random_state=42),
+    # KNeighborsClassifier(5, weights="distance", n_jobs=-1),
+    # KNeighborsClassifier(7, weights="distance", n_jobs=-1),
+    SVC(kernel="linear", C=0.025, random_state=42), 
+    SVC(gamma=1, C=1, random_state=42),
     #GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42,
     #optimizer="fmin_l_bfgs_b"),
-    #DecisionTreeClassifier(max_depth=5, random_state=42),
-    # RandomForestClassifier(
-    #     max_depth=5, n_estimators=10, max_features=1, random_state=42
-    # ),
+    DecisionTreeClassifier(max_depth=5, random_state=42),
+     RandomForestClassifier(
+         max_depth=5, n_estimators=10, max_features=1, random_state=42
+     ),
     # MLPClassifier(alpha=1, max_iter=1000, random_state=42),
     # AdaBoostClassifier(random_state=42),
-    # GaussianNB(),
+     GaussianNB(),
     # QuadraticDiscriminantAnalysis(reg_param=0.1),
 ]
 number_of_folds = 5
@@ -364,8 +365,6 @@ for name in names:
         vmin=f1_std_heatmap_matricies[name].min().min(),
         vmax=f1_std_heatmap_matricies[name].max().max()
     )
-
-
 
     ax[1].set_title("F1 Std")
     ax[1].set_xlabel("SSC")
