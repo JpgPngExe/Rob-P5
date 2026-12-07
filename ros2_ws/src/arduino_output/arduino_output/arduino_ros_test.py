@@ -15,7 +15,7 @@ class SerialPublisher(Node):
         except serial.SerialException:
             try:
                 self.arduinoData = serial.Serial('/dev/ttyACM1',115200,)
-                self.get_logger().info("Connected to ESP32 on /dev/ttyACM0")
+                self.get_logger().info("Connected to ESP32 on /dev/ttyACM1")
             except serial.SerialException as e:
                 self.get_logger().error(f"Failed to connect ESP32: {e}")
                 raise
@@ -33,12 +33,12 @@ class SerialPublisher(Node):
         self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
         self.timer = self.create_timer(self.timer_period, self.timer_callback)
         self.get_logger().info("Serial node initialized")
-        self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
+        #self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
 
 
 
     def timer_callback(self):
-        now_ns = self.get_clock().now().nanoseconds
+        #now_ns = self.get_clock().now().nanoseconds
         line = self.arduinoData.readline()
         while self.arduinoData.in_waiting > 0:
             new_line = self.arduinoData.readline()
@@ -62,18 +62,18 @@ class SerialPublisher(Node):
         msg.imu.orientation.y = float(values[1])
         msg.imu.orientation.z = float(values[2])
         msg.imu.orientation.w = float(values[3])
-        elapsed_time = (self.get_clock().now().nanoseconds - self.start_time) / 1e9  # Convert to seconds
-        epoch = float(values[5]) / 1e9 # convert to seconds
-        epoch = epoch + (0.00915) * elapsed_time / 1e3  # Adjust for drift
-        stamp = Time()
-        stamp.sec = math.floor(epoch)
-        stamp.nanosec = math.floor((epoch - stamp.sec) * 1e9)
-        msg.header.stamp = stamp
+        msg.header.stamp = self.get_clock().now().to_msg()
+
+        #elapsed_time = (self.get_clock().now().nanoseconds - self.start_time) / 1e9  # Convert to seconds
+        #epoch = float(values[5]) / 1e9 # convert to seconds
+        #epoch = epoch + (0.00915) * elapsed_time / 1e3  # Adjust for drift
+        #stamp = Time()
+        #stamp.sec = math.floor(epoch)
+        #stamp.nanosec = math.floor((epoch - stamp.sec) * 1e9)
+        #msg.header.stamp = stamp
         self.publisher.publish(msg)
-        self.get_logger().debug(f"Time between collecting sample IMU and ROS gets the data {(now_ns - (msg.header.stamp.sec * 1e9
-           + msg.header.stamp.nanosec)) / 1e6:.3f} ms")
-        #self.get_logger().info(f'in_waiting={self.arduinoData.in_waiting}, raw_len={len(line)}, msg="{msg}"')
         
+       
 
 
 def main(args=None):
