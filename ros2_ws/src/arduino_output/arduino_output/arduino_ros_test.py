@@ -5,6 +5,7 @@ import serial
 from builtin_interfaces.msg import Time
 import math, time
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 class SerialPublisher(Node):
     def __init__(self):
@@ -53,15 +54,30 @@ class SerialPublisher(Node):
         except ValueError:
             self.get_logger().warning(f"Invalid serial data: {text!r}")
             return
-        if len(values) != 6:
-            self.get_logger().warning(f"Expected 6 values, got {len(values)}")
+        if len(values) != 8:
+            self.get_logger().warning(f"Expected 8 values, got {len(values)}")
             return
     
         msg = IMU()
-        msg.imu.orientation.x = float(values[0])
-        msg.imu.orientation.y = float(values[1])
-        msg.imu.orientation.z = float(values[2])
-        msg.imu.orientation.w = float(values[3])
+        q1w = float(values[0])
+        q1x = float(values[1])
+        q1y = float(values[2])
+        q1z = float(values[3])
+        q2w = float(values[4])
+        q2x = float(values[5])
+        q2y = float(values[6])
+        q2z = float(values[7])
+
+        R_arm = Rotation.from_quat([q1x,q1y,q1z,q1w])
+        R_base = Rotation.from_quat([q2x,q2y,q2z,q2w])
+        R_rel = R_base.inv() * R_arm
+        q_rel = R_rel.as_quat()
+        msg = IMU()
+        msg.imu.orientation.x = q_rel[0]
+        msg.imu.orientation.y = q_rel[1]
+        msg.imu.orientation.z = q_rel[2]
+        msg.imu.orientation.w = q_rel[3]
+
         msg.header.stamp = self.get_clock().now().to_msg()
 
         #elapsed_time = (self.get_clock().now().nanoseconds - self.start_time) / 1e9  # Convert to seconds
