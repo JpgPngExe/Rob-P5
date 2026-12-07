@@ -14,7 +14,7 @@ def feature_extraction(window, threshold_wamp, threshold_ssc):
             if (np.abs(channel[i] - channel[i+1])) > threshold_wamp:
                 wamp +=1
                 
-        ssc = 0
+        ssc = 0 
         # Slope sign change
         for i in range(1, len(channel) - 1):
             if ((channel[i] - channel[i-1]) * (channel[i] - channel[i+1])) >= threshold_ssc:
