@@ -147,10 +147,8 @@ class read_emg(Node):
             msg.cols = int(emg_data.shape[1])
             msg.data = emg_data.flatten().tolist()
 
-            epoch = float(latest_timestamp)
-            stamp = Time()
-            stamp.sec = math.floor(epoch)
-            stamp.nanosec = math.floor((epoch - stamp.sec) * 1000000000)
+            #epoch = float(latest_timestamp)
+            stamp = self.get_clock().now().to_msg()
             msg.header.stamp = stamp
 
             self.raw_emg_publisher.publish(msg)
