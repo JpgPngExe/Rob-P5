@@ -23,7 +23,7 @@ Admittance_Node:
 
 Classification_Node:
   ros__parameters:
-      ML_Model: '/workspace/src/exoskeleton/ML models/gesture_model_id_[5]_1.pkl' 
+      ML_Model: '/workspace/src/exoskeleton/ML models/gesture_model_id_[5]_gaussian.pkl' 
       Confidence_threshold: 0.5
       Feature_extraction_topic: "/exo/extracted_features"
       Classification_topic: "/exo/classification"
