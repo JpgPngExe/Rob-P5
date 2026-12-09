@@ -66,7 +66,8 @@ class AdmittanceNode(Node):
         self.publish_angle = self.create_publisher(Float32, self.angle_monitor_topic, self.qos)
         self.publish_direction = self.create_publisher(Int8, self.direction_monitor_topic, self.qos)
         self.publish_emg_rms = self.create_publisher(Float32, self.emg_rms_monitor_topic, self.qos)
-        
+        self.publish_cycle_time = self.create_publisher(Float32, '/exo/admittance_cycle_time', self.qos)
+
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
         self.imu_subscriber = self.create_subscription(IMU, self.imu_topic, self.imu_callback, self.qos)
         self.processed_emg_subscriber = self.create_subscription(MultiArray, self.emg_topic, self.emg_callback, self.qos)
@@ -121,6 +122,7 @@ class AdmittanceNode(Node):
         self.theta = np.clip(self.theta, self.rom[0], self.rom[1]) #not used
         
     def motor_timer_callback(self):
+        self.start = perf_counter_ns()
         self.update_parameters()
         self.admittance()
         if self.outof_range == False:
@@ -133,6 +135,7 @@ class AdmittanceNode(Node):
             self.stop = perf_counter_ns()
             self.get_logger().debug(f"Publishing: {msg}")
             self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
+            self.publish_cycle_time.publish(Float32(data=((self.stop - self.start) / 1e6)))
 
     def classification_callback(self, msg):
         counter = msg.counter    
@@ -163,7 +166,7 @@ class AdmittanceNode(Node):
 
     def check_sync(self, counter):
         if counter in self.imu_buffer and counter in self.classification_buffer and counter in self.emg_buffer:
-            self.start = perf_counter_ns()
+            
             classification_msg = self.classification_buffer.pop(counter)
             imu_msg = self.imu_buffer.pop(counter)
             emg_msg = self.emg_buffer.pop(counter)

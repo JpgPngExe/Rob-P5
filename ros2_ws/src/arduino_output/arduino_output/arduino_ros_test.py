@@ -123,8 +123,8 @@ class SerialPublisher(Node):
         arm.data = np.rad2deg(R_arm.as_euler('xyz', degrees=False)[0])
 
         self.publisher.publish(msg)
-        self.raw_imu_arm_pub.publish(arm)
-        self.raw_imu_base_pub.publish(base)
+        #self.raw_imu_arm_pub.publish(arm)
+        #self.raw_imu_base_pub.publish(base)
        
 
 

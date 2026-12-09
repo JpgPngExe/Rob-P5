@@ -4,7 +4,7 @@ import numpy as np
 from rclpy.node import Node
 from joblib import load
 from time import perf_counter_ns
-from std_msgs.msg import Int8
+from std_msgs.msg import Int8, Float32
 
 class Classification(Node):
     def __init__(self):
@@ -29,6 +29,7 @@ class Classification(Node):
         self.classification_probability_publisher = self.create_publisher(MultiArray, self.classification_probability_topic, self.qos)
         self.subcriber_ = self.create_subscription(MultiArray, self.subscriber_topic,self.feature_callback, self.qos)
         self.publisher_ = self.create_publisher(Int8WithCounter, self.publisher_topic, self.qos)
+        self.publisher_cycle_time = self.create_publisher(Float32, '/exo/classification_cycle_time', self.qos)
         self.get_logger().info(f"Classification node initialized with model: {self.get_parameter('ML_Model').value}")
 
 
@@ -52,7 +53,8 @@ class Classification(Node):
         msg.counter = self.counter
         self.publisher_.publish(msg)
         self.end = perf_counter_ns()
-        self.get_logger().debug(f"Classification node cycle time: ({((self.end - self.start)*1e6):.3f} ms")
+        self.get_logger().debug(f"Classification node cycle time: ({((self.end - self.start)/1e6):.3f} ms")
+        self.publisher_cycle_time.publish(Float32(data=((self.end - self.start)/1e6)))
 
     def probability_callback(self, proba):
         msg = MultiArray()
