@@ -2,10 +2,12 @@ import rclpy
 import numpy as np
 from rclpy.node import Node
 from candle_ros2.msg import MotionCmd
-from std_msgs.msg import Float32, Int8
+from std_msgs.msg import Float32, Int8, String
+from rclpy.qos import QoSProfile, DurabilityPolicy
 from interfaces.msg import Int8WithCounter, IMU, MultiArray
 from scipy.spatial.transform import Rotation
 from time import perf_counter_ns
+
 class AdmittanceNode(Node):
     def __init__(self):
         super().__init__('Admittance_Node')
@@ -26,7 +28,7 @@ class AdmittanceNode(Node):
         self.declare_parameter("Angle_monitor_topic", "/exo/angle_monitor")
         self.declare_parameter("Direction_monitor_topic", "/exo/direction_monitor")
         self.declare_parameter("EMG_RMS_monitor_topic", "/exo/emg_RMS_monitor")
-
+        self.declare_parameter("Model_path_topic", "/exo/model_path")
 
         self.M = self.get_parameter("Virtual_mass").value
         self.base_K = self.get_parameter("Base_K").value
@@ -44,6 +46,8 @@ class AdmittanceNode(Node):
         self.angle_monitor_topic = self.get_parameter("Angle_monitor_topic").value
         self.direction_monitor_topic = self.get_parameter("Direction_monitor_topic").value
         self.emg_rms_monitor_topic = self.get_parameter("EMG_RMS_monitor_topic").value
+        self.model_path_topic = self.get_parameter("Model_path_topic").value
+
         self.tau = 0.0
         self.D= 1.0
         self.K = 0.0
@@ -70,7 +74,15 @@ class AdmittanceNode(Node):
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
         self.imu_subscriber = self.create_subscription(IMU, self.imu_topic, self.imu_callback, self.qos)
         self.processed_emg_subscriber = self.create_subscription(MultiArray, self.emg_topic, self.emg_callback, self.qos)
-        
+
+        # The node waits until the training node has published the path of a trained model.
+        # TRANSIENT_LOCAL must match the training node, so a path published before this node started is still received
+        self.model_ready = False
+        model_path_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.model_path_subscriber = self.create_subscription(
+            String, self.model_path_topic, self.model_path_callback, model_path_qos
+        )
+
         self.motor_timer = self.create_timer(self.Ts, self.motor_timer_callback)  
         self.get_logger().info("Admittance node initialized")
 
@@ -121,6 +133,8 @@ class AdmittanceNode(Node):
         self.theta = np.clip(self.theta, self.rom[0], self.rom[1]) #not used
         
     def motor_timer_callback(self):
+        if not self.model_ready:
+            return                      # No motor commands and no controller update until a model is trained
         self.update_parameters()
         self.admittance()
         if self.outof_range == False:
@@ -133,6 +147,12 @@ class AdmittanceNode(Node):
             self.stop = perf_counter_ns()
             self.get_logger().debug(f"Publishing: {msg}")
             self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
+
+    def model_path_callback(self, msg):
+        """The training node has saved a model, so the controller can start"""
+        if not self.model_ready:
+            self.get_logger().info("Model available. Admittance controller is now running")
+        self.model_ready = True
 
     def classification_callback(self, msg):
         counter = msg.counter    
