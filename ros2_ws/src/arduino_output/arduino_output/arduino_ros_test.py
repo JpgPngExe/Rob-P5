@@ -34,16 +34,22 @@ class SerialPublisher(Node):
         # Create publisher for arduino output
         self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
         self.timer = self.create_timer(self.timer_period, self.timer_callback)
-        self.raw_imu_arm_pub = self.create_publisher(Float32, "/exo/raw_imu_arm", self.qos)
-        self.raw_imu_base_pub = self.create_publisher(Float32, "/exo/raw_imu_base", self.qos)
 
-        # Initialize variables for zeroing the IMU
-        self.R_zero = None
-        self.zero_delay = 100
-        self.sample_count = 0
+        # Zero position: the relative rotation at startup is stored and
+        # subtracted from all later samples, so the angle starts at 0.
+        self.R_zero = None        # relative rotation used as zero (set later)
+        self.zero_delay = 100     # samples to wait before setting zero (~5 s at 20 Hz)
+        self.sample_count = 0     # number of samples received so far
 
         self.get_logger().info("Serial node initialized")
         #self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
+
+        # Zero position: the relative rotation at startup is stored and
+        # subtracted from all later samples, so the angle starts at 0.
+        self.R_zero = None        # relative rotation used as zero (set later)
+        self.zero_delay = 100     # samples to wait before setting zero (~5 s at 20 Hz)
+        self.sample_count = 0     # number of samples received so far
+
 
 
 
@@ -82,14 +88,19 @@ class SerialPublisher(Node):
         R_arm = Rotation.from_quat([q1x,q1y,q1z,q1w])
         R_base = Rotation.from_quat([q2x,q2y,q2z,q2w])
         R_rel = R_base.inv() * R_arm
+
+        # Wait until the DMP has settled, then store the current relative
+        # rotation as the zero position (arm must be still in neutral).
         self.sample_count += 1
         if self.R_zero is None:
-            if self.sample_count <= self.zero_delay:
-                return
+            if self.sample_count < self.zero_delay:
+                return                      # still settling: publish nothing yet
             self.R_zero = R_rel
-            self.get_logger().info("zero position set")
-        R_rel = R_rel * self.R_zero.inv()
-        R_rel = R_rel.inv() 
+            self.get_logger().info("Zero position set")
+
+        # Rotation relative to the zero position
+        R_rel = self.R_zero.inv() * R_rel        
+
         q_rel = R_rel.as_quat()
         msg = IMU()
         msg.imu.orientation.x = q_rel[0]
