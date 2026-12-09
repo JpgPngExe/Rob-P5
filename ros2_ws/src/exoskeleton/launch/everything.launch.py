@@ -109,6 +109,13 @@ def generate_launch_description():
     )
 
 
+    training_node = Node(
+        package = 'exoskeleton',
+        executable = 'training',
+        name = 'Training',
+        output = 'screen',
+        parameters=[config_file]
+    )
 
     remaining_nodes = TimerAction(
     period=3.0,
@@ -121,6 +128,7 @@ def generate_launch_description():
         feature_node,
         classification_node,
         admittance_node,
+        training_node,
     ]
 )
 

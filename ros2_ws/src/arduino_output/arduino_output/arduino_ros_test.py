@@ -6,7 +6,8 @@ from builtin_interfaces.msg import Time
 import math, time
 import numpy as np
 from scipy.spatial.transform import Rotation
-from std_msgs.msg import Float32
+from std_msgs.msg import Float32, String
+from rclpy.qos import QoSProfile, DurabilityPolicy
 
 class SerialPublisher(Node):
     def __init__(self):
@@ -26,32 +27,39 @@ class SerialPublisher(Node):
         self.declare_parameter("Timer_period", 0.05)
         self.declare_parameter("IMU_topic", '/imu/raw_imu')
         self.declare_parameter("Quality_of_service", 10)
+        self.declare_parameter("Model_path_topic", "/exo/model_path")
 
         self.timer_period = self.get_parameter("Timer_period").value
         self.imu_topic = self.get_parameter("IMU_topic").value
         self.qos = self.get_parameter("Quality_of_service").value
+        self.model_path_topic = self.get_parameter("Model_path_topic").value
         
         # Create publisher for arduino output
         self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
         self.timer = self.create_timer(self.timer_period, self.timer_callback)
 
-        # Zero position: the relative rotation at startup is stored and
-        # subtracted from all later samples, so the angle starts at 0.
-        self.R_zero = None        # relative rotation used as zero (set later)
-        self.zero_delay = 100     # samples to wait before setting zero (~5 s at 20 Hz)
-        self.sample_count = 0     # number of samples received so far
-
         self.get_logger().info("Serial node initialized")
         #self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
 
-        # Zero position: the relative rotation at startup is stored and
-        # subtracted from all later samples, so the angle starts at 0.
+        # Zero position: the relative rotation is stored (at startup, and again when a model is ready)
+        # and subtracted from all later samples, so the angle starts at 0.
         self.R_zero = None        # relative rotation used as zero (set later)
         self.zero_delay = 100     # samples to wait before setting zero (~5 s at 20 Hz)
         self.sample_count = 0     # number of samples received so far
 
+        # Set a new zero position when a model is ready, right before the exoskeleton is used.
+        # TRANSIENT_LOCAL must match the training node, so the message is received even if it came earlier
+        model_path_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.model_path_subscriber = self.create_subscription(
+            String, self.model_path_topic, self.model_path_callback, model_path_qos
+        )
 
 
+    def model_path_callback(self, msg):
+        """A model is ready, so the exoskeleton is about to be used: set a new zero position"""
+        self.R_zero = None            # Forget the zero position from startup
+        self.sample_count = 0         # Wait zero_delay samples again before the new zero is set
+        self.get_logger().info("Model available. New zero position in about 5 s: keep the arm still in neutral")
 
     def timer_callback(self):
         #now_ns = self.get_clock().now().nanoseconds
