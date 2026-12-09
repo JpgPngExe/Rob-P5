@@ -23,7 +23,7 @@ Admittance_Node:
 
 Classification_Node:
   ros__parameters:
-      ML_Model: '/workspace/src/exoskeleton/ML models/gesture_model_id_[5]_gaussian.pkl' 
+      ML_Model: '' 
       Confidence_threshold: 0.5
       Feature_extraction_topic: "/exo/extracted_features"
       Classification_topic: "/exo/classification"
@@ -47,14 +47,14 @@ read_imu:
   IMU_topic: '/imu/raw_imu'
 
 
-Signal_Processing:
+signal_processing:
   ros__parameters:
     Synced_EMG_topic: "/exo/synced_EMG"
     Processed_EMG_topic: "/exo/processed_EMG"
     Window_ms: 200.0
     
 
-Time_synchronizer:
+time_synchronizer:
   ros__parameters:
     Queue_size: 2
     Max_delay: 0.01

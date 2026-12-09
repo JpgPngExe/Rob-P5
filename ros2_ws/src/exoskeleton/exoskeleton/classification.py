@@ -4,7 +4,8 @@ import numpy as np
 from rclpy.node import Node
 from joblib import load
 from time import perf_counter_ns
-from std_msgs.msg import Int8
+from std_msgs.msg import Int8, String
+from rclpy.qos import QoSProfile, DurabilityPolicy
 
 class Classification(Node):
     def __init__(self):
@@ -17,8 +18,14 @@ class Classification(Node):
         self.declare_parameter("Feature_extraction_topic", "/exo/extracted_features")
         self.declare_parameter("Classification_topic", "/exo/classification")
         self.declare_parameter("Classification_probability_topic", "/exo/classification_probability")
-        
-        self.model = load(self.get_parameter("ML_Model").value)
+        self.declare_parameter("Model_path_topic", "/exo/model_path")
+
+        # No model until one is loaded. If ML_Model is set in the yaml file, that (earlier) model is used right away.
+        # Otherwise the node waits for the training node to publish the path of a new model
+        self.model = None
+        if self.get_parameter("ML_Model").value != "":
+            self.load_model(self.get_parameter("ML_Model").value)
+
         self.qos = self.get_parameter("Quality_of_service").value
         self.confidence_threshold = self.get_parameter("Confidence_threshold").value
         self.margin_threshold = self.get_parameter("Margin_threshold").value
@@ -29,12 +36,30 @@ class Classification(Node):
         self.classification_probability_publisher = self.create_publisher(MultiArray, self.classification_probability_topic, self.qos)
         self.subcriber_ = self.create_subscription(MultiArray, self.subscriber_topic,self.feature_callback, self.qos)
         self.publisher_ = self.create_publisher(Int8WithCounter, self.publisher_topic, self.qos)
+        self.publisher_cycle_time = self.create_publisher(Float32, '/exo/classification_cycle_time', self.qos)
         self.get_logger().info(f"Classification node initialized with model: {self.get_parameter('ML_Model').value}")
 
+        # Subscribe to the path of a newly trained model. TRANSIENT_LOCAL must match the training node,
+        # so a path that was published before this node started is still received
+        model_path_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.model_path_subscriber = self.create_subscription(
+            String, self.get_parameter("Model_path_topic").value, self.model_path_callback, model_path_qos
+        )
+
+        self.get_logger().info(f"Classification node initialized with model: {self.get_parameter('ML_Model').value}")
 
         self.data = None
         self.class_ = -1
         self.counter = 0
+
+    def load_model(self, path):
+        """Load a model from a .pkl file"""
+        self.model = load(path)
+        self.get_logger().info(f"Classification model loaded: {path}")
+
+    def model_path_callback(self, msg):
+        """The training node has saved a new model"""
+        self.load_model(msg.data)
 
     def restructure_data(self, msg):
         try:
@@ -52,7 +77,8 @@ class Classification(Node):
         msg.counter = self.counter
         self.publisher_.publish(msg)
         self.end = perf_counter_ns()
-        self.get_logger().debug(f"Classification node cycle time: ({((self.end - self.start)*1e6):.3f} ms")
+        self.get_logger().debug(f"Classification node cycle time: ({((self.end - self.start)/1e6):.3f} ms")
+        self.publisher_cycle_time.publish(Float32(data=((self.end - self.start)/1e6)))
 
     def probability_callback(self, proba):
         msg = MultiArray()
@@ -61,6 +87,8 @@ class Classification(Node):
         self.classification_probability_publisher.publish(msg)
 
     def feature_callback(self, msg):
+        if self.model is None:
+            return                      # Nothing to classify with yet (training is not finished)
         self.start = perf_counter_ns()
         self.data = self.restructure_data(msg)
         flat_data = self.data.flatten().reshape(1, -1)
