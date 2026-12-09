@@ -57,8 +57,9 @@ float ypr[3];           // [yaw, pitch, roll]   Yaw/Pitch/Roll container and gra
 
 void setup() {
   #if I2CDEV_IMPLEMENTATION == I2CDEV_ARDUINO_WIRE
-    Wire.begin();
+    Wire.begin(1,2);
     Wire.setClock(400000); // 400kHz I2C clock. Comment on this line if having compilation difficulties
+    Wire.setTimeout(25);
   #elif I2CDEV_IMPLEMENTATION == I2CDEV_BUILTIN_FASTWIRE
     Fastwire::setup(400, true);
   #endif
@@ -97,7 +98,7 @@ void setup() {
 
   /* Making sure it worked (returns 0 if so) */ 
   if ((devStatus1 == 0) && (devStatus2 == 0)) {
-    mpu1.CalibrateAccel(6);  // Calibration Time: generate offsets and calibrate our MPU6050
+    //mpu1.CalibrateAccel(6);  // Calibration Time: generate offsets and calibrate our MPU6050
     mpu1.CalibrateGyro(6);
     Serial.println("These are the Active offsets: ");
     mpu1.PrintActiveOffsets();
@@ -111,7 +112,7 @@ void setup() {
     DMPReady = true;
     packetSize1 = mpu1.dmpGetFIFOPacketSize(); //Get expected DMP packet size for later comparison
 
-    mpu2.CalibrateAccel(6);  // Calibration Time: generate offsets and calibrate our MPU6050
+    //mpu2.CalibrateAccel(6);  // Calibration Time: generate offsets and calibrate our MPU6050
     mpu2.CalibrateGyro(6);
     Serial.println("These are the Active offsets: ");
     mpu2.PrintActiveOffsets();
@@ -132,7 +133,10 @@ void setup() {
 }
 
 void loop() {
-  if (!DMPReady) return;
+  if (!DMPReady) {
+    Serial.println("DMP not ready");
+    return;
+  } 
 
   /* Read a packet from FIFO */
   if (mpu1.dmpGetCurrentFIFOPacket(FIFOBuffer1) && (mpu2.dmpGetCurrentFIFOPacket(FIFOBuffer2))) { // Get the Latest packet 
