@@ -2,7 +2,7 @@ import numpy as np
 from numba import njit
 from time import perf_counter
 
-@njit
+@njit(nogil=True, cache=True)
 def feature_extraction(window, threshold_wamp, threshold_ssc):
     features = np.zeros((window.shape[0], 4))
     for idx, channel in enumerate(window):

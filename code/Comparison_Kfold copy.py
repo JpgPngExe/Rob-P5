@@ -21,8 +21,8 @@ import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from time import perf_counter_ns
 from datetime import datetime
-wamp_threshold = np.arange(15,35)
-ssc_threshold  = np.arange(100,120)
+wamp_threshold = np.arange(1,120)
+ssc_threshold  = np.arange(1,120)
 total_start_time = perf_counter_ns()
 from tqdm import tqdm
 # names and classifiers could and probably should be made into the same list but the example that sklearn has does it like this so im not bothering
@@ -37,20 +37,20 @@ names = [
         
     # "Nearest Neighbors 5.1",
     # "Nearest Neighbors 7.1",
-    #"Linear SVM",
+    "Linear SVM",
     #"RBF SVM",
     #"Gaussian Process",
-    # "Decision Tree",
-    # "Random Forest",
+     "Decision Tree",
+     "Random Forest",
     # "Neural Net",
     # "AdaBoost",
-    # "Naive Bayes",
+     "Naive Bayes",
     # "QDA",
 ]
 
 KNeighborsClassifier()
 classifiers = [
-    KNeighborsClassifier(3, weights='distance'),
+    KNeighborsClassifier(3, weights='distance', n_jobs=-1),
     # KNeighborsClassifier(5),
     # KNeighborsClassifier(7),
     # KNeighborsClassifier(3, weights="distance", algorithm='brute'),
@@ -58,17 +58,17 @@ classifiers = [
     # KNeighborsClassifier(3, weights="distance", algorithm='kd_tree'),
     # KNeighborsClassifier(5, weights="distance", n_jobs=-1),
     # KNeighborsClassifier(7, weights="distance", n_jobs=-1),
-    #SVC(kernel="linear", C=0.025, random_state=42), 
+    SVC(kernel="linear", C=0.025, random_state=42), 
     #SVC(gamma=1, C=1, random_state=42),
     #GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42,
     #optimizer="fmin_l_bfgs_b"),
-    #DecisionTreeClassifier(max_depth=5, random_state=42),
-    # RandomForestClassifier(
-    #     max_depth=5, n_estimators=10, max_features=1, random_state=42
-    # ),
+    DecisionTreeClassifier(max_depth=5, random_state=42),
+     RandomForestClassifier(
+         max_depth=5, n_estimators=10, max_features=1, random_state=42, n_jobs=-1
+     ),
     # MLPClassifier(alpha=1, max_iter=1000, random_state=42),
     # AdaBoostClassifier(random_state=42),
-    # GaussianNB(),
+    GaussianNB(),
     # QuadraticDiscriminantAnalysis(reg_param=0.1),
 ]
 number_of_folds = 5
@@ -84,7 +84,7 @@ channels = [f"ch{i}" for i in range(1, 9)]
 print("Loading data")
 
 df = pd.read_csv(
-    fr"C:\Users\jacob\Desktop\UNI\5. Semester\Projekt\final_2_training_data.csv"
+    fr"C:\Users\Jacob\Downloads\final_2_training_data.csv"
 )
 
 df = df[(df["gesture"] != 0) & (df["gesture"] != 1)].copy()
@@ -183,7 +183,7 @@ for fold, (train_idx, test_idx) in enumerate(
             x_test = np.array(test_features)
 
             for name, model in zip(names,classifiers):
-
+ 
                 start_time = perf_counter_ns()
 
                 clf = make_pipeline(
@@ -204,10 +204,11 @@ for fold, (train_idx, test_idx) in enumerate(
                 else:
 
                     clf.fit(x_train,Y_train)
-
-                score = clf.score(x_test,Y_test)
-
                 y_pred = clf.predict(x_test)
+                score = np.mean(y_pred == Y_test)
+                #score = clf.score(x_test,Y_test)
+
+                
 
                 # end_time = perf_counter_ns()
 
@@ -384,8 +385,8 @@ for name in names:
         fmt=".3f",
         cmap="magma",
         ax=ax[1],
-        vmin=f1_std_heatmap_matricies[name].min().min(),
-        vmax=f1_std_heatmap_matricies[name].max().max()
+        vmin=score_std_heatmap_matricies[name].min().min(),
+        vmax=score_std_heatmap_matricies[name].max().max()
     )
 
     ax[1].set_title("Accuracy Std")
