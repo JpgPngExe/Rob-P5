@@ -4,7 +4,7 @@ import numpy as np
 from rclpy.node import Node
 from joblib import load
 from time import perf_counter_ns
-from std_msgs.msg import Int8, String
+from std_msgs.msg import Int8, String, Float32
 from rclpy.qos import QoSProfile, DurabilityPolicy
 
 class Classification(Node):

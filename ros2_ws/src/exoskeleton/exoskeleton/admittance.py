@@ -136,6 +136,7 @@ class AdmittanceNode(Node):
     def motor_timer_callback(self):
         if not self.model_ready:
             return                      # No motor commands and no controller update until a model is trained
+        self.start = perf_counter_ns()
         self.update_parameters()
         self.admittance()
         if self.outof_range == False:

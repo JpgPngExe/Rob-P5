@@ -10,36 +10,36 @@ from mindrove.board_shim import BoardShim, BoardIds
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.neighbors import KNeighborsClassifier
+from std_srvs.srv import Trigger
 
 from interfaces.msg import MultiArrayTime
 from exoskeleton.signal_processing import signal_processing
 from exoskeleton.feature_extraction import Feature_extraction
 
 """
-Training node: trains a gesture model on the current user right before the exoskeleton is used.
-
 How to train a new model
-    1. Start everything else with the launch file (Training is NOT in the launch file):
+    1. Start the system with the launch file. Training starts together with the other nodes:
            ros2 launch exoskeleton everything.launch.py
        Setup starts the EMG stream, so Read_EMG publishes on /exo/raw_EMG.
        Time_synchronizer, Classification and Admittance wait until a model path arrives on /exo/model_path.
-    2. In a second terminal (inside the container, with the workspace sourced), start this node:
-           ros2 run exoskeleton training
-    3. Press Enter when the user is ready. The node starts with the first EMG block and logs a countdown:
+    2. When the user is ready, press the start button in Foxglove (a Service Call panel that calls
+       /exo/start_training with the request {}). The next EMG block starts the procedure, and the node
+       logs a countdown:
            Get ready 5 s -> Flexion 15 s -> Pause 5 s -> Extension 15 s -> Pause 5 s -> Other 15 s
-    4. The EMG is filtered with the same code as Signal_Processing. The first and last Trim_s seconds of
+    3. The EMG is filtered with the same code as Signal_Processing. The first and last Trim_s seconds of
        each phase are removed, and windows (100 samples, step 50) are cut from one gesture at a time, so every
        window holds one gesture only. The windows are turned into features with the
        same code as Feature_extraction. The model from create_model() is trained on them.
-    5. The model is saved as gesture_model.pkl (or gesture_model_1.pkl, _2 ... if the name is taken) in
-       Model_folder, and the path is published on /exo/model_path. The waiting nodes then start.
+    4. The model is saved as gesture_model.pkl (or gesture_model_1.pkl, _2 ... if the name is taken) in
+       Model_folder, and the path is published on /exo/model_path. The waiting nodes then start, and the
+       IMU node sets a new zero position after about 5 s (the arm must be still in neutral).
 
 How to use an earlier model instead (no training)
-    1. Start the launch file as above, but do not start this node.
-    2. In a second terminal, publish the path of the model, and stop with Ctrl+C when the nodes have logged
-       that the model is loaded:
-           ros2 topic pub -r 1 /exo/model_path std_msgs/msg/String "{data: '<path to .pkl>'}" --qos-durability transient_local
+    1. Start the launch file as above, but do not press the start button.
+    2. In a second terminal, publish the path of the model. The command sends it three times and stops by itself:
+           ros2 topic pub -r 1 -t 3 /exo/model_path std_msgs/msg/String "{data: '<path to .pkl>'}" --qos-durability transient_local
        The durability must be transient_local, otherwise the waiting nodes do not receive the message.
+       Keep the arm still in neutral for about 5 s after the command has stopped, while the IMU zero position is set.
 """
 
 
@@ -85,10 +85,11 @@ class Training(Node):
         self.declare_parameter("Model_folder", "/workspace/src/exoskeleton/ML models")
         self.declare_parameter("Window_ms", 200.0)      # Length of each window in ms
         self.declare_parameter("Window_step", 50)       # Samples between the start of two windows (as in ML_trainer)
-        self.declare_parameter("Wamp_threshold", 15)
-        self.declare_parameter("ssc_threshold", 17)
+        self.declare_parameter("Wamp_threshold", 25)
+        self.declare_parameter("ssc_threshold", 114)
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("Trim_s", 1.0)       # Seconds removed from the start and the end of every phase
+        self.declare_parameter("Start_training_service", "/exo/start_training")
 
         # Get the parameter values
         self.raw_emg_topic = self.get_parameter("Raw_EMG_topic").value
@@ -99,7 +100,9 @@ class Training(Node):
         self.wamp_threshold = self.get_parameter("Wamp_threshold").value     # Used by Feature_extraction.feature_extraction
         self.ssc_threshold = self.get_parameter("ssc_threshold").value       # Used by Feature_extraction.feature_extraction
         self.qos = self.get_parameter("Quality_of_service").value
+        self.start_service_name = self.get_parameter("Start_training_service").value
         trim_s = self.get_parameter("Trim_s").value
+
 
         # Convert the window length from ms to samples (100 samples at 500 Hz and 200 ms)
         self.window_samples = int(round(window_ms / 1000 * self.sampling_rate))
@@ -112,12 +115,13 @@ class Training(Node):
         signal_processing.filtering(self, self.sampling_rate)
 
         # --- What the node remembers ---
-        self.phase_index = None        # Index in PHASES. None until the first EMG block has arrived
+        self.phase_index = None        # Index in PHASES. None until the training has been started
         self.phase_start = None        # Time the current phase started
         self.last_logged_second = None # So the countdown is only logged once per second
         self.current_blocks = []       # Filtered blocks of the current gesture phase (stays empty in pauses)
         self.recordings = []           # One (label, filtered and trimmed samples 8 x n) per gesture
         self.done = False              # True when all phases are over
+        self.start_requested = False   # True when the start button has been pressed
 
         # Subscribe to the raw EMG from Read_EMG
         self.raw_emg_subscription = self.create_subscription(
@@ -132,10 +136,27 @@ class Training(Node):
         model_path_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.model_path_publisher = self.create_publisher(String, self.model_path_topic, model_path_qos)
 
+        # Service that starts the training. It is called from a Service Call panel in Foxglove (the start button)
+        self.start_service = self.create_service(Trigger, self.start_service_name, self.start_training_callback)
+
         # Timer that moves through the phases and logs the countdown
         self.phase_timer = self.create_timer(0.1, self.phase_timer_callback)
 
-        self.get_logger().info("Training node initialized. Waiting for EMG data")
+        self.get_logger().info("Training node initialized. Press Start in Foxglove when the user is ready")
+
+
+    def start_training_callback(self, request, response):
+        """Called when the start button in Foxglove calls the service /exo/start_training"""
+
+        if self.start_requested:
+            response.success = False
+            response.message = "Training has already been started"
+        else:
+            self.start_requested = True
+            response.success = True
+            response.message = "Training starts with the next EMG block"
+            self.get_logger().info("Start of training requested")
+        return response
 
     # =========================================================================
     # Receiving EMG
@@ -156,7 +177,8 @@ class Training(Node):
         filtered = signal_processing.process(self, emg_data)
 
         if self.phase_index is None:     # The first EMG block starts the procedure
-            self.start_phase(0)
+            if self.start_requested:     # The start button has been pressed: this block starts the procedure
+                self.start_phase(0)
             return                       # The first phase is Get ready, so this block is not stored
 
         label = PHASES[self.phase_index][2]
@@ -266,13 +288,13 @@ class Training(Node):
         msg.data = path
         self.model_path_publisher.publish(msg)
         self.get_logger().info(f"Model saved and published: {path}")
+        self.get_logger().info("Keep the arm still in neutral for about 5 s while the IMU zero position is set")
 
 
 def main(args=None):
     rclpy.init(args=args)
     node = Training()
     try:
-        input("Press Enter to start the training when the user is ready ... ")   # Nothing is processed before Enter is pressed
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
