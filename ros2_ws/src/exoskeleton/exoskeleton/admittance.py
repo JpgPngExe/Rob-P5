@@ -142,7 +142,8 @@ class AdmittanceNode(Node):
     def imu_callback(self, msg):
         counter = msg.counter
         self.imu_buffer[counter] = msg
-        self.check_sync(counter)     
+        self.check_sync(counter)
+
         return
 
     def emg_callback(self, msg):

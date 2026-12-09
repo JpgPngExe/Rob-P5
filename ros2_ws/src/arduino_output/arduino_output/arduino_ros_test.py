@@ -6,6 +6,7 @@ from builtin_interfaces.msg import Time
 import math, time
 import numpy as np
 from scipy.spatial.transform import Rotation
+from std_msgs.msg import Float32
 
 class SerialPublisher(Node):
     def __init__(self):
@@ -33,6 +34,14 @@ class SerialPublisher(Node):
         # Create publisher for arduino output
         self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
         self.timer = self.create_timer(self.timer_period, self.timer_callback)
+        self.raw_imu_arm_pub = self.create_publisher(Float32, "/exo/raw_imu_arm", self.qos)
+        self.raw_imu_base_pub = self.create_publisher(Float32, "/exo/raw_imu_base", self.qos)
+
+        # Initialize variables for zeroing the IMU
+        self.R_zero = None
+        self.zero_delay = 100
+        self.sample_count = 0
+
         self.get_logger().info("Serial node initialized")
         #self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
 
@@ -63,14 +72,24 @@ class SerialPublisher(Node):
         q1x = float(values[1])
         q1y = float(values[2])
         q1z = float(values[3])
+
         q2w = float(values[4])
         q2x = float(values[5])
         q2y = float(values[6])
         q2z = float(values[7])
 
+
         R_arm = Rotation.from_quat([q1x,q1y,q1z,q1w])
         R_base = Rotation.from_quat([q2x,q2y,q2z,q2w])
         R_rel = R_base.inv() * R_arm
+        self.sample_count += 1
+        if self.R_zero is None:
+            if self.sample_count <= self.zero_delay:
+                return
+            self.R_zero = R_rel
+            self.get_logger().info("zero position set")
+        R_rel = R_rel * self.R_zero.inv()
+        R_rel = R_rel.inv() 
         q_rel = R_rel.as_quat()
         msg = IMU()
         msg.imu.orientation.x = q_rel[0]
@@ -87,8 +106,14 @@ class SerialPublisher(Node):
         #stamp.sec = math.floor(epoch)
         #stamp.nanosec = math.floor((epoch - stamp.sec) * 1e9)
         #msg.header.stamp = stamp
+        base = Float32()
+        base.data = np.rad2deg(R_base.as_euler('xyz', degrees=False)[0])
+        arm = Float32()
+        arm.data = np.rad2deg(R_arm.as_euler('xyz', degrees=False)[0])
+
         self.publisher.publish(msg)
-        
+        self.raw_imu_arm_pub.publish(arm)
+        self.raw_imu_base_pub.publish(base)
        
 
 
