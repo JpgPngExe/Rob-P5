@@ -20,9 +20,9 @@ from sklearn.metrics import f1_score
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from time import perf_counter_ns
-import time
-wamp_threshold = np.arange(1,51)
-ssc_threshold  = np.arange(1,51)
+from datetime import datetime
+wamp_threshold = np.arange(1,101)
+ssc_threshold  = np.arange(1,101)
 total_start_time = perf_counter_ns()
 from tqdm import tqdm
 # names and classifiers could and probably should be made into the same list but the example that sklearn has does it like this so im not bothering
@@ -37,20 +37,20 @@ names = [
         
     # "Nearest Neighbors 5.1",
     # "Nearest Neighbors 7.1",
-    "Linear SVM",
-    "RBF SVM",
+    #"Linear SVM",
+    #"RBF SVM",
     #"Gaussian Process",
-     "Decision Tree",
-     "Random Forest",
+    # "Decision Tree",
+    # "Random Forest",
     # "Neural Net",
     # "AdaBoost",
-     "Naive Bayes",
+    # "Naive Bayes",
     # "QDA",
 ]
 
 KNeighborsClassifier()
 classifiers = [
-    KNeighborsClassifier(3, weights='distance', n_jobs=-1),
+    KNeighborsClassifier(3, weights='distance'),
     # KNeighborsClassifier(5),
     # KNeighborsClassifier(7),
     # KNeighborsClassifier(3, weights="distance", algorithm='brute'),
@@ -58,17 +58,17 @@ classifiers = [
     # KNeighborsClassifier(3, weights="distance", algorithm='kd_tree'),
     # KNeighborsClassifier(5, weights="distance", n_jobs=-1),
     # KNeighborsClassifier(7, weights="distance", n_jobs=-1),
-    SVC(kernel="linear", C=0.025, random_state=42), 
-    SVC(gamma=1, C=1, random_state=42),
+    #SVC(kernel="linear", C=0.025, random_state=42), 
+    #SVC(gamma=1, C=1, random_state=42),
     #GaussianProcessClassifier(1.0 * RBF(1.0), random_state=42,
     #optimizer="fmin_l_bfgs_b"),
-    DecisionTreeClassifier(max_depth=5, random_state=42),
-     RandomForestClassifier(
-         max_depth=5, n_estimators=10, max_features=1, random_state=42
-     ),
+    #DecisionTreeClassifier(max_depth=5, random_state=42),
+    # RandomForestClassifier(
+    #     max_depth=5, n_estimators=10, max_features=1, random_state=42
+    # ),
     # MLPClassifier(alpha=1, max_iter=1000, random_state=42),
     # AdaBoostClassifier(random_state=42),
-     GaussianNB(),
+    # GaussianNB(),
     # QuadraticDiscriminantAnalysis(reg_param=0.1),
 ]
 number_of_folds = 5
@@ -166,42 +166,23 @@ for fold, (train_idx, test_idx) in enumerate(
 
             for window in X_train_windows:
 
-                feat = feature_extraction(
-                    window.T,
-                    wamp,
-                    ssc
-                )
+                feat = feature_extraction(window.T,wamp,ssc)
 
-                train_features.append(
-                    feat.flatten()
-                )
+                train_features.append(feat.flatten())
 
-            x_train = np.array(
-                train_features
-            )
+            x_train = np.array(train_features)
 
             test_features = []
 
             for window in X_test_windows:
 
-                feat = feature_extraction(
-                    window.T,
-                    wamp,
-                    ssc
-                )
+                feat = feature_extraction(window.T,wamp,ssc)
 
-                test_features.append(
-                    feat.flatten()
-                )
+                test_features.append(feat.flatten())
 
-            x_test = np.array(
-                test_features
-            )
+            x_test = np.array(test_features)
 
-            for name, model in zip(
-                names,
-                classifiers
-            ):
+            for name, model in zip(names,classifiers):
 
                 start_time = perf_counter_ns()
 
@@ -228,17 +209,17 @@ for fold, (train_idx, test_idx) in enumerate(
 
                 y_pred = clf.predict(x_test)
 
-                end_time = perf_counter_ns()
+                # end_time = perf_counter_ns()
 
-                key = (name, wamp, ssc)
+                # key = (name, wamp, ssc)
 
-                if key not in all_predictions:
+                # if key not in all_predictions:
 
-                    all_predictions[key] = {"True": [],"Pred": []}
+                #     all_predictions[key] = {"True": [],"Pred": []}
 
-                all_predictions[key]["True"].extend(Y_test)
+                # all_predictions[key]["True"].extend(Y_test)
 
-                all_predictions[key]["Pred"].extend(y_pred)
+                # all_predictions[key]["Pred"].extend(y_pred)
 
                 f1 = f1_score(Y_test, y_pred, average="macro")
 
@@ -336,7 +317,7 @@ for name in names:
 #     plt.savefig(f"{title}.pdf",dpi=300,bbox_inches="tight")
 # total_end_time = perf_counter_ns()
 # print(fr"Total training time: {(total_end_time - total_start_time) / 1e9} s")
-plt.show()  
+# plt.show()  
 import seaborn as sns
 import matplotlib.pyplot as plt
 
@@ -371,6 +352,8 @@ for name in names:
     ax[1].set_ylabel("WAMP")
 
     fig.suptitle(name)
-
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    title = fr"{name}_{timestamp}"
     plt.tight_layout()
+    plt.savefig(fr"Files\Heatmaps\{title}.pdf",dpi=300,bbox_inches="tight")
 plt.show()

@@ -53,7 +53,7 @@ class AdmittanceNode(Node):
         self.vel = 0.0
         self.vel_prev = 0.0
 
-        self.classification = 0.0
+        self.direction = 0.0
         self.classification_buffer = {}
         self.imu_buffer = {}
         self.emg_buffer = {}
@@ -169,16 +169,16 @@ class AdmittanceNode(Node):
 
             temp = classification_msg.data
             if temp == 0 or temp == 2:
-                self.classification = 1
+                self.direction = 1
 
             elif temp == 1 or temp == 3:
-                self.classification = -1
+                self.direction = -1
 
             elif temp == 4 or temp == -1:
-                self.classification = 0
+                self.direction = 0
 
             msg = Int8()
-            msg.data = self.classification
+            msg.data = self.direction
             self.publish_direction.publish(msg)
             
             q = imu_msg.imu.orientation
@@ -194,9 +194,9 @@ class AdmittanceNode(Node):
             intensity = np.mean(np.sqrt(np.mean(emg_data ** 2, axis=1)), axis=0)
             msg.data = intensity
             self.publish_emg_rms.publish(msg)
-            self.tau = intensity * self.classification
-            self.get_logger().debug(f"Synced Counter: {counter}, Classification: {self.classification}, Roll: {np.rad2deg(self.theta_measured)} deg, Intensity (RMS): {intensity}")
-        
+            self.tau = intensity * self.direction
+            self.get_logger().debug(f"Synced Counter: {counter}, Direction: {self.direction}, Roll: {np.rad2deg(self.theta_measured)} deg, Intensity (RMS): {intensity}")
+
 def main(args=None):
     rclpy.init(args=args)
     node = AdmittanceNode()
