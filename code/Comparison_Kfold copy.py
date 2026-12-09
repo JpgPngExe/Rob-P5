@@ -21,8 +21,8 @@ import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from time import perf_counter_ns
 from datetime import datetime
-wamp_threshold = np.arange(1,101)
-ssc_threshold  = np.arange(1,101)
+wamp_threshold = np.arange(15,35)
+ssc_threshold  = np.arange(100,120)
 total_start_time = perf_counter_ns()
 from tqdm import tqdm
 # names and classifiers could and probably should be made into the same list but the example that sklearn has does it like this so im not bothering
@@ -258,11 +258,18 @@ df_results = pd.DataFrame(records)
 
 f1_heatmap_matricies = {}
 f1_std_heatmap_matricies = {}
+score_heatmap_matricies = {}
+score_std_heatmap_matricies = {}
 for name in names:
     df_heatmaps = (df_results[df_results["model"] == name].groupby(["wamp","ssc"])["f1"].mean().reset_index())
     df_heatmaps_std = (df_results[df_results["model"] == name].groupby(["wamp","ssc"])["f1"].std().reset_index())
+    df_score_heatmaps =  (df_results[df_results["model"] == name].groupby(["wamp","ssc"])["score"].mean().reset_index())
+    df_score_heatmaps_std = (df_results[df_results["model"] == name].groupby(["wamp","ssc"])["score"].std().reset_index())
     f1_heatmap_matricies[name] = df_heatmaps.pivot(index="wamp", columns="ssc", values="f1")
     f1_std_heatmap_matricies[name] = df_heatmaps_std.pivot(index="wamp", columns="ssc", values="f1")
+    score_heatmap_matricies[name] = df_score_heatmaps.pivot(index="wamp", columns="ssc", values="score")
+    score_std_heatmap_matricies[name] = df_score_heatmaps_std.pivot(index="wamp", columns="ssc", values="score")
+
 
 
 
@@ -353,7 +360,41 @@ for name in names:
 
     fig.suptitle(name)
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
-    title = fr"{name}_{timestamp}"
+    title = fr"f1_{name}_{timestamp}"
+    plt.tight_layout()
+    plt.savefig(fr"Files\Heatmaps\{title}.pdf",dpi=300,bbox_inches="tight")
+    
+    fig, ax = plt.subplots(1, 2, figsize=(16, 6))
+
+    sns.heatmap(
+        score_heatmap_matricies[name],
+        annot=False,
+        fmt=".3f",
+        cmap="viridis",
+        ax=ax[0]
+    )
+
+    ax[0].set_title("Mean Accuracy")
+    ax[0].set_xlabel("SSC")
+    ax[0].set_ylabel("WAMP")
+
+    sns.heatmap(
+        score_std_heatmap_matricies[name],
+        annot=False,
+        fmt=".3f",
+        cmap="magma",
+        ax=ax[1],
+        vmin=f1_std_heatmap_matricies[name].min().min(),
+        vmax=f1_std_heatmap_matricies[name].max().max()
+    )
+
+    ax[1].set_title("Accuracy Std")
+    ax[1].set_xlabel("SSC")
+    ax[1].set_ylabel("WAMP")
+
+    fig.suptitle(name)
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    title = fr"Accuracy_{name}_{timestamp}"
     plt.tight_layout()
     plt.savefig(fr"Files\Heatmaps\{title}.pdf",dpi=300,bbox_inches="tight")
 plt.show()
