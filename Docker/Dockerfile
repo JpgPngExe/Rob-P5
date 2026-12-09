@@ -82,7 +82,8 @@ RUN pip install --no-cache-dir \
         lark \
 	pyserial \
 	empy==3.3.4 \
-	catkin_pkg 
+	catkin_pkg \
+    onnxruntime
 
 
 RUN /usr/bin/python3 -m pip install --no-cache-dir --break-system-packages mindrove joblib scikit-learn
