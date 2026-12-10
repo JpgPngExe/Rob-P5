@@ -7,9 +7,9 @@ from time import perf_counter_ns
 from std_msgs.msg import Int8, String, Float32
 from rclpy.qos import QoSProfile, DurabilityPolicy
 import onnxruntime as ort
+from pathlib import Path
 
-from skl2onnx import convert_sklearn
-from skl2onnx.common.data_types import FloatTensorType
+
 
 class Classification(Node):
     def __init__(self):
@@ -26,11 +26,6 @@ class Classification(Node):
 
         # No model until one is loaded. If ML_Model is set in the yaml file, that (earlier) model is used right away.
         # Otherwise the node waits for the training node to publish the path of a new model
-        
-        # self.model = None
-        # if self.get_parameter("ML_Model").value != "":
-        #     self.load_model(self.get_parameter("ML_Model").value)
-
 
         self.qos = self.get_parameter("Quality_of_service").value
         self.confidence_threshold = self.get_parameter("Confidence_threshold").value
@@ -39,33 +34,15 @@ class Classification(Node):
         self.publisher_topic = self.get_parameter("Classification_topic").value
         self.classification_probability_topic = self.get_parameter("Classification_probability_topic").value
 
-        # ONNX stuff
+        #ONNX stuff
 
-        ### leaving this here for now, it the conversion from sklearn to onnx
-        #from skl2onnx import convert_sklearn
-        #from skl2onnx.common.data_types import FloatTensorType
-
-        #initial_type = [("input", FloatTensorType([None, N_FEATURES]))]
-        #onx = convert_sklearn(joblib.load("model.joblib"), initial_type=initial_type)
-        #open("model.onnx", "wb").write(onx.SerializeToString())
-        ###
-
-        sess_options = ort.SessionOptions()
-        sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL # enables all features, could use a lower setting if still slow
-
-        sess_options.intra_op_num_threads = 1 # how many threads used inside each opperator (documentations word choice)
-        sess_options.inter_op_num_threads = 1 # how many threads used between different opperators
-
-        self.get_logger().info(f"Loading ONNX model: {model_path}") # logging
-        self.session = ort.InferenceSession(
-            str(Path(model_path)),
-            sess_options=sess_options,
-            providers=["CPUExecutionProvider"],
-        )
-
-        self.input_name = self.session.get_inputs()[0].name
-        self.output_names = [o.name for o in self.session.get_outputs()]
-        expected_features = self.session.get_inputs()[0].shape[1]
+        self.model_path = self.get_parameter("ML_Model").value
+        self.session = None
+        
+        if self.model_path:
+            self.load_model(self.model_path)
+        
+        
 
                 # skl2onnx classifiers conventionally emit two outputs:
         #   [0] -> predicted label (per sample)
@@ -73,26 +50,7 @@ class Classification(Node):
         # Some converters emit them in the other order, and third-party
         # graphs may not follow the convention at all, so identify the
         # probability output by its rank instead of trusting position.
-        self.prob_output_idx = None
-        self.label_output_idx = None
-        for i, out in enumerate(self.session.get_outputs()):
-            if len(out.shape) == 2:
-                if self.prob_output_idx is None:
-                    self.prob_output_idx = i
-            elif self.label_output_idx is None:
-                self.label_output_idx = i
-        if self.prob_output_idx is None:
-            self.get_logger().error(
-                "No 2-D output found in the ONNX graph; cannot extract "
-                "class probabilities. Outputs: "
-                f"{[(o.name, o.shape) for o in self.session.get_outputs()]}"
-            )
-            raise RuntimeError("ONNX model has no probability output")
-
-        self.get_logger().info(
-            f"Classification node initialized. Model: {model_path} "
-            f"(expects {expected_features} features)"
-        )
+        
 
         self.classification_probability_publisher = self.create_publisher(MultiArray, self.classification_probability_topic, self.qos)
         self.subcriber_ = self.create_subscription(MultiArray, self.subscriber_topic,self.feature_callback, self.qos)
@@ -113,14 +71,65 @@ class Classification(Node):
         self.class_ = -1
         self.counter = 0
 
-    #   def load_model(self, path):
-    #       """Load a model from a .pkl file"""
-    #       self.model = load(path)
-    #       self.get_logger().info(f"Classification model loaded: {path}")
-    #
-    #   def model_path_callback(self, msg):
-    #       """The training node has saved a new model"""
-    #       self.load_model(msg.data)
+    #def load_model(self, path):
+    #    """Load an onnx model"""
+    #    self.model = load(path)
+    #    self.get_logger().info(f"Classification model loaded: {path}")
+
+    def load_model(self, path):
+        """Load an ONNX model."""
+    
+        sess_options = ort.SessionOptions()
+        sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    
+        sess_options.intra_op_num_threads = 2
+        sess_options.inter_op_num_threads = 1
+    
+        self.session = ort.InferenceSession(
+            str(Path(path)),
+            sess_options=sess_options,
+            providers=["CPUExecutionProvider"],
+        )
+    
+        self.input_name = self.session.get_inputs()[0].name
+        self.output_names = [o.name for o in self.session.get_outputs()]
+
+        expected_features = self.session.get_inputs()[0].shape[1]
+
+        outputs = self.session.get_outputs()
+        self.prob_output_idx = None
+        self.label_output_idx = None
+        for i, out in enumerate(outputs):
+            if len(out.shape) == 2:        # Probabilities: one row per sample, one column per class
+                self.prob_output_idx = i
+            else:                          # Label: one value per sample, the class itself (2, 3 or 4)
+                self.label_output_idx = i
+
+        if self.prob_output_idx is None or self.label_output_idx is None:
+            raise RuntimeError(f"Unexpected ONNX outputs: {[(o.name, o.shape) for o in outputs]}")
+
+        self.get_logger().info(f"ONNX model loaded: {path} (expects {expected_features} features)")
+
+
+   #def model_path_callback(self, msg):
+   #    """The training node has saved a new model"""
+   #    self.load_model(msg.data)
+    def model_path_callback(self, msg):
+        """The training node has saved a new ONNX model."""
+
+        try:
+            self.load_model(msg.data)
+            self.model_path = msg.data
+
+            self.get_logger().info(
+                f"New ONNX model loaded: {msg.data}"
+            )
+
+        except Exception as e:
+            self.get_logger().error(
+                f"Failed to load new ONNX model: {e}"
+            )
+
 
     def restructure_data(self, msg):
         try:
@@ -155,21 +164,25 @@ class Classification(Node):
 
         proba = np.asarray(outputs[self.prob_output_idx])[0]
 
+        # The label output holds the class the model was trained with (2, 3 or 4), not an index
+        label = int(outputs[self.label_output_idx][0])
+        return label, proba, t_infer
+
         # Resolve the predicted label. The label output (when present) may be
         # an int64 tensor or a string tensor depending on the converter.
         # Falling back to argmax over the probability row is equivalent
         # whenever the label output is absent or unreadable.
-        label = None
-        if self.label_output_idx is not None:
-            raw = outputs[self.label_output_idx][0]
-            if isinstance(raw, (bytes, np.bytes_, str, np.str_)):
-                label = raw.decode() if isinstance(raw, bytes) else raw
-            else:
-                label = int(raw)
-        if label is None or isinstance(label, str):
-            idx = int(np.argmax(proba))
-            label = idx  # integer-encoded classes: index == class id
-        return label, proba, t_infer
+        #label = None
+        #if self.label_output_idx is not None:
+        #    raw = outputs[self.label_output_idx][0]
+        #    if isinstance(raw, (bytes, np.bytes_, str, np.str_)):
+        #        label = raw.decode() if isinstance(raw, bytes) else raw
+        #    else:
+        #        label = int(raw)
+        #if label is None or isinstance(label, str):
+        #    idx = int(np.argmax(proba))
+        #    label = idx  # integer-encoded classes: index == class id
+        #return label, proba, t_infer
 
  #   def feature_callback(self, msg):
  #       if self.model is None:
@@ -200,10 +213,13 @@ class Classification(Node):
  #       self.probability_callback(proba)
 
     def feature_callback(self, msg):
+        if self.session is None:
+            return                      # Nothing to classify with yet (training is not finished)
         self.counter = msg.counter
         self.start = perf_counter_ns()
 
-        flat_data = self.restructure_data(msg).flatten().reshape(1, -1)
+        # float32 because the model was converted with FloatTensorType
+        flat_data = self.restructure_data(msg).flatten().reshape(1, -1).astype(np.float32)
 
         try:
             self.class_, proba, t_infer_us = self.predict(flat_data)
