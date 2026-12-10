@@ -11,6 +11,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.neighbors import KNeighborsClassifier
 from std_srvs.srv import Trigger
+from skl2onnx import convert_sklearn
+from skl2onnx.common.data_types import FloatTensorType
 
 from interfaces.msg import MultiArrayTime
 from exoskeleton.signal_processing import signal_processing
@@ -281,8 +283,18 @@ class Training(Node):
 
         # Save the model with the same naming as ML_trainer: gesture_model.pkl, then gesture_model_1.pkl, _2 ...
         os.makedirs(self.model_folder, exist_ok=True)
-        path = get_filename(self.model_folder, "gesture_model.pkl")
-        joblib.dump(model, path)
+        path = get_filename(self.model_folder, "gesture_model.onnx")
+
+        initial_type = [("input", FloatTensorType([None, x.shape[1]]))]
+                # zipmap False: the probabilities are saved as a plain array (one column per class) instead of a list of dicts
+        onnx = convert_sklearn(model, initial_types=initial_type,
+                               options={KNeighborsClassifier: {"zipmap": False}})
+        with open(path, "wb") as f:
+            f.write(onnx.SerializeToString())
+
+
+        
+       # joblib.dump(onnx, path)
 
         msg = String()
         msg.data = path
