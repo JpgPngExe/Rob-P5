@@ -44,10 +44,12 @@ RUN apt update && apt install -y \
 
 
 # Python Virtual Environment (Python 3.12)
-RUN python3 -m venv /opt/venv \
+RUN python3 -m venv --system-site-packages /opt/venv \
     && /opt/venv/bin/python -m pip install --upgrade pip setuptools wheel
-	
+
+ENV VIRTUAL_ENV=/opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
+
 
 # Install ROS 2 Jazzy
 RUN curl -s https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
@@ -76,24 +78,33 @@ RUN apt update && apt install -y \
 
 
 # Python packages
-RUN pip install --no-cache-dir \
-        numpy \
-        matplotlib \
-        lark \
-	pyserial \
-	empy==3.3.4 \
-	catkin_pkg \
-    onnxruntime
+RUN python -m pip install --no-cache-dir \
+    numpy \
+    matplotlib \
+    lark \
+    pyserial \
+    empy==3.3.4 \
+    catkin_pkg \
+    mindrove \
+    joblib \
+    scikit-learn==1.6.1 \
+    skl2onnx==1.20.0 \
+    onnx \
+    onnxruntime \
+    meson
 
 
-RUN /usr/bin/python3 -m pip install --no-cache-dir --break-system-packages mindrove joblib scikit-learn
-# Build system
-# -------------------------
+
 RUN pip install meson
 
 # Auto source ROS
 RUN echo "source /opt/ros/jazzy/setup.bash" >> /root/.bashrc
 
+#RUN /bin/bash -c "\
+#    source /opt/ros/jazzy/setup.bash && \
+#    source /opt/venv/bin/activate
+#"
+#
 #CANdle-SDK stuff
 RUN git config --global --add safe.directory '*'
 
