@@ -33,7 +33,8 @@ setup(
             'signal_processing = exoskeleton.signal_processing:main',
             'time_synchronizer = exoskeleton.time_synchronizer:main',
             'imu_emg_simulator = exoskeleton.imu_emg_simulator:main',
-            'training = exoskeleton.Training:main'
+            'training = exoskeleton.Training:main',
+            'validate_classification = exoskeleton.Classification_test:main'
         ],
     },
 )
