@@ -41,7 +41,14 @@ class Classification(Node):
         
         if self.model_path:
             self.load_model(self.model_path)
-        
+
+        #self.model_path = self.get_parameter("ML_Model").value
+        #self.model = None
+        #self.session = None
+#
+        #if self.model_path:
+        #    self.load_model(self.model_path)
+
         
 
                 # skl2onnx classifiers conventionally emit two outputs:
@@ -71,11 +78,13 @@ class Classification(Node):
         self.class_ = -1
         self.counter = 0
 
+    #old
     #def load_model(self, path):
     #    """Load an onnx model"""
     #    self.model = load(path)
     #    self.get_logger().info(f"Classification model loaded: {path}")
 
+    #new
     def load_model(self, path):
         """Load an ONNX model."""
     
@@ -110,10 +119,12 @@ class Classification(Node):
 
         self.get_logger().info(f"ONNX model loaded: {path} (expects {expected_features} features)")
 
+    #old
+    #def model_path_callback(self, msg):
+    #    """The training node has saved a new model"""
+    #    self.load_model(msg.data)
 
-   #def model_path_callback(self, msg):
-   #    """The training node has saved a new model"""
-   #    self.load_model(msg.data)
+   #new
     def model_path_callback(self, msg):
         """The training node has saved a new ONNX model."""
 
@@ -184,34 +195,36 @@ class Classification(Node):
         #    label = idx  # integer-encoded classes: index == class id
         #return label, proba, t_infer
 
- #   def feature_callback(self, msg):
- #       if self.model is None:
- #           return                      # Nothing to classify with yet (training is not finished)
- #       self.start = perf_counter_ns()
- #       self.data = self.restructure_data(msg)
- #       flat_data = self.data.flatten().reshape(1, -1)
- #       self.get_logger().debug(f"Received features with shape: {self.data.shape}")
- #       self.get_logger().debug(f"Flattened data shape: {flat_data.shape}")
- #       self.counter = msg.counter
- #       try:
- #           
- #           proba = self.model.predict_proba(flat_data)[0]
- #           sorted_probs = np.sort(proba)[::-1]
- #           margin = sorted_probs[0] - sorted_probs[1]
- #           
- #       except Exception as e:
- #           self.get_logger().error(f"ERROR: {e}")
- #           self.get_logger().error("Prediction failed")
- #           self.get_logger().error(f"Data shape {self.data.shape}")
- #           raise
- #       if margin >= self.margin_threshold:
- #           self.class_ = self.model.classes_[np.argmax(proba)]
- #       else:
- #           self.class_ = -1
- #           self.get_logger().warn("Confidence too low, no class selected.")
- #       self.classification_callback()
- #       self.probability_callback(proba)
+    #old
+    #def feature_callback(self, msg):
+    #    if self.model is None:
+    #        return                      # Nothing to classify with yet (training is not finished)
+    #    self.start = perf_counter_ns()
+    #    self.data = self.restructure_data(msg)
+    #    flat_data = self.data.flatten().reshape(1, -1)
+    #    self.get_logger().debug(f"Received features with shape: {self.data.shape}")
+    #    self.get_logger().debug(f"Flattened data shape: {flat_data.shape}")
+    #    self.counter = msg.counter
+    #    try:
+    #        
+    #        proba = self.model.predict_proba(flat_data)[0]
+    #        sorted_probs = np.sort(proba)[::-1]
+    #        margin = sorted_probs[0] - sorted_probs[1]
+    #        
+    #    except Exception as e:
+    #        self.get_logger().error(f"ERROR: {e}")
+    #        self.get_logger().error("Prediction failed")
+    #        self.get_logger().error(f"Data shape {self.data.shape}")
+    #        raise
+    #    if margin >= self.margin_threshold:
+    #        self.class_ = self.model.classes_[np.argmax(proba)]
+    #    else:
+    #        self.class_ = -1
+    #        self.get_logger().warn("Confidence too low, no class selected.")
+    #    self.classification_callback()
+    #    self.probability_callback(proba)
 
+    #new
     def feature_callback(self, msg):
         if self.session is None:
             return                      # Nothing to classify with yet (training is not finished)
