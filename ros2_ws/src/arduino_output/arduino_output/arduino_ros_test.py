@@ -28,12 +28,15 @@ class SerialPublisher(Node):
         self.declare_parameter("IMU_topic", '/imu/raw_imu')
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("Model_path_topic", "/exo/model_path")
+        self.declare_parameter("Timeout", 5)
 
         self.timer_period = self.get_parameter("Timer_period").value
         self.imu_topic = self.get_parameter("IMU_topic").value
         self.qos = self.get_parameter("Quality_of_service").value
         self.model_path_topic = self.get_parameter("Model_path_topic").value
-        
+        self.timeout = self.get_parameter("Timeout")
+        self.last_publish = self.get_clock().now()
+        self.elapsed = 0.0
         # Create publisher for arduino output
         self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
         self.timer = self.create_timer(self.timer_period, self.timer_callback)
@@ -54,6 +57,12 @@ class SerialPublisher(Node):
             String, self.model_path_topic, self.model_path_callback, model_path_qos
         )
 
+        self.check_timer = self.create_timer(1, self.check_publish)
+
+    def check_publish(self):
+        self.elapsed = self.get_clock().now() - self.last_publish
+        if self.elapsed > self.timeout:
+            self.get_logger().warn("IMU read is not publishing")
 
     def model_path_callback(self, msg):
         """A model is ready, so the exoskeleton is about to be used: set a new zero position"""
@@ -143,7 +152,15 @@ class SerialPublisher(Node):
         msg.header.stamp = self.get_clock().now().to_msg()
         
 
+        # base = Float32()
+        # base.data = np.rad2deg(R_base.as_euler('xyz', degrees=False)[0])
+        # arm = Float32()
+        # arm.data = np.rad2deg(R_arm.as_euler('xyz', degrees=False)[0])
+        self.last_publish = self.get_clock().now()
         self.publisher.publish(msg)
+
+
+       
         #self.raw_imu_arm_pub.publish(arm)
         #self.raw_imu_base_pub.publish(base)
        

@@ -121,12 +121,12 @@ class Feature_extraction(Node):
         #    features[idx] = [mav, wamp, ssc, wl]
         
         abs_data = np.abs(window)
-        d = np.diff(window, axis=1)
-        ad = np.abs(d)  
+        diff = np.diff(window, axis=1)
+        abs_diff = np.abs(diff)  
         mav = np.mean(abs_data, axis=1)
-        wamp = np.sum(ad > self.wamp_threshold, axis=1)
-        wl = np.sum(ad, axis=1)
-        ssc = np.sum((d[:, :-1] * d[:, 1:]) < -self.ssc_threshold, axis=1)
+        wamp = np.sum(abs_diff > self.wamp_threshold, axis=1)
+        wl = np.sum(abs_diff, axis=1)
+        ssc = np.sum((diff[:, :-1] * diff[:, 1:]) < -self.ssc_threshold, axis=1)
         features = np.column_stack((mav, wamp, ssc, wl))
         return features
     
