@@ -5,6 +5,7 @@ from candle_ros2.msg import MotionCmd
 from std_msgs.msg import Float32, Int8, String
 from rclpy.qos import QoSProfile, DurabilityPolicy
 from interfaces.msg import Int8WithCounter, IMU, MultiArray
+from sensor_msgs.msg import JointState
 from scipy.spatial.transform import Rotation
 from time import perf_counter_ns
 
@@ -20,6 +21,7 @@ class AdmittanceNode(Node):
         self.declare_parameter("ROM_buffer", 15)
         self.declare_parameter("Factor_coefficient", 0.5)
         self.declare_parameter("Damping_ratio_factor", 20)
+        self.declare_parameter("Motor_watcher", "/md/joint_states")
 
         self.declare_parameter("Motion_command_topic", "/md/motion_command")
         self.declare_parameter("Classification_topic", "/exo/classification")
@@ -47,6 +49,7 @@ class AdmittanceNode(Node):
         self.direction_monitor_topic = self.get_parameter("Direction_monitor_topic").value
         self.emg_rms_monitor_topic = self.get_parameter("EMG_RMS_monitor_topic").value
         self.model_path_topic = self.get_parameter("Model_path_topic").value
+        self.motor_watcher_topic = self.get_parameter("Motor_watcher").value
 
         self.tau = 0.0
         self.D= 1.0
@@ -65,7 +68,8 @@ class AdmittanceNode(Node):
         self.outof_range = False
         self.start = 0.0
         self.stop = 0.0
-        
+        self.motor_pos = None
+
         self.publish_motor_command = self.create_publisher(MotionCmd, self.motion_command, self.qos)
         self.publish_angle = self.create_publisher(Float32, self.angle_monitor_topic, self.qos)
         self.publish_direction = self.create_publisher(Int8, self.direction_monitor_topic, self.qos)
@@ -75,6 +79,7 @@ class AdmittanceNode(Node):
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
         self.imu_subscriber = self.create_subscription(IMU, self.imu_topic, self.imu_callback, self.qos)
         self.processed_emg_subscriber = self.create_subscription(MultiArray, self.emg_topic, self.emg_callback, self.qos)
+        self.motor_watcher = self.create_subscription(JointState, self.motor_watcher_topic, self.motor_watcher_callback, self.qos)
 
         # The node waits until the training node has published the path of a trained model.
         # TRANSIENT_LOCAL must match the training node, so a path published before this node started is still received
@@ -86,6 +91,10 @@ class AdmittanceNode(Node):
 
         self.motor_timer = self.create_timer(self.Ts, self.motor_timer_callback)  
         self.get_logger().info("Admittance node initialized")
+
+    def motor_watcher_callback(self, msg):
+        if len(msg.position) > 0:
+            self.motor_pos = msg.position[0]
 
     def update_parameters(self):
         dist_lower = self.theta_measured - self.rom[0]
@@ -103,7 +112,7 @@ class AdmittanceNode(Node):
         else:
             self.K = 0.0
             self.D= self.damping_ratio_factor * self.M
-        if dist_lower < 0.0:
+        if dist_lower < 0.0 or self.motor_pos < -1.1:
             self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[0]):.2f}") 
             msg = MotionCmd()
             msg.device_ids = [17]
@@ -112,7 +121,7 @@ class AdmittanceNode(Node):
             msg.target_torque = [0.0]
             self.publish_motor_command.publish(msg)
             self.outof_range = True
-        elif dist_upper < 0.0:
+        elif dist_upper < 0.0 or self.motor_pos > 1.1:
             self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[1]):.2f}")
             msg = MotionCmd()
             msg.device_ids = [17]
@@ -134,7 +143,7 @@ class AdmittanceNode(Node):
         self.theta = np.clip(self.theta, self.rom[0], self.rom[1]) #not used
         
     def motor_timer_callback(self):
-        if not self.model_ready:
+        if not self.model_ready or self.motor_pos is None:
             return                      # No motor commands and no controller update until a model is trained
         self.start = perf_counter_ns()
         self.update_parameters()
