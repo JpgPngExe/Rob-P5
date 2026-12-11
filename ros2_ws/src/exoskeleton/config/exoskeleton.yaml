@@ -14,7 +14,7 @@ Admittance_Node:
       Factor_coefficient: 0.5
       Motion_command_topic: "/md/motion_command"
       Classification_topic: "/exo/classification"
-      IMU_topic: "/exo/synced_IMU"
+      IMU_topic: "/exo/raw_IMU"
       EMG_topic: "/exo/processed_EMG"
       Angle_monitor_topic: "/exo/angle_monitor"
       Direction_monitor_topic: "/exo/direction_monitor"
@@ -28,38 +28,52 @@ Classification_Node:
       Feature_extraction_topic: "/exo/extracted_features"
       Classification_topic: "/exo/classification"
       Classification_probability_topic: "/exo/classification_probability"
+
 Feature_extraction_Node:
   ros__parameters:
-    Wamp_threshold: 15
-    ssc_threshold: 17
+    Wamp_threshold: 25
+    ssc_threshold: 114
     Processed_EMG_topic: "/exo/processed_EMG"
     Feature_extraction_topic: "/exo/extracted_features"
 
-Read_EMG:
-  ros__parameters:
-    Output_topic: '/exo/raw_EMG'
-    Read_period: 0.05
-    Node_test: False
-
-read_imu:
- ros__parameters:
-  Timer_period: 0.05
-  IMU_topic: '/imu/raw_imu'
-
-
 signal_processing:
   ros__parameters:
-    Synced_EMG_topic: "/exo/synced_EMG"
+    EMG_topic: "/exo/raw_EMG"
     Processed_EMG_topic: "/exo/processed_EMG"
     Window_ms: 200.0
     
 
-time_synchronizer:
+#time_synchronizer:
+#  ros__parameters:
+#    Queue_size: 2
+#    Max_delay: 0.01
+#    Synced_EMG_topic: "/exo/synced_EMG"
+#    Synced_IMU_topic: "/exo/synced_IMU"
+#    Raw_EMG_topic: "/exo/raw_EMG"
+#    Raw_IMU_topic: "/exo/raw_EMG" #"/imu/raw_imu"
+
+#Read_EMG:
+#  ros__parameters:
+#    Output_topic: '/exo/raw_EMG'
+#    Read_period: 0.05
+#    Node_test: False
+
+#read_imu:
+# ros__parameters:
+#  Timer_period: 0.05
+#  IMU_topic: '/imu/raw_imu'
+
+
+
+Combined_Sensor:
   ros__parameters:
+    Quality_of_service: 10
+    EMG_topic: '/exo/raw_EMG'
+    IMU_topic: '/exo/raw_IMU'
+    Model_path_topic: '/exo/model_path'
+    Read_period: 0.05
+    Timer_period: 0.05
+    Node_test: False
+    Timeout: 5
     Queue_size: 2
     Max_delay: 0.01
-    Synced_EMG_topic: "/exo/synced_EMG"
-    Synced_IMU_topic: "/exo/synced_IMU"
-    Raw_EMG_topic: "/exo/raw_EMG"
-    Raw_IMU_topic: "/exo/raw_EMG" #"/imu/raw_imu"
-

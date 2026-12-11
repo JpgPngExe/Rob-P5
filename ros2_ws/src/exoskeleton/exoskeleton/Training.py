@@ -14,7 +14,7 @@ from std_srvs.srv import Trigger
 from skl2onnx import convert_sklearn
 from skl2onnx.common.data_types import FloatTensorType
 
-from interfaces.msg import MultiArrayTime
+from interfaces.msg import MultiArray
 from exoskeleton.signal_processing import signal_processing
 from exoskeleton.feature_extraction import Feature_extraction
 
@@ -127,7 +127,7 @@ class Training(Node):
 
         # Subscribe to the raw EMG from Read_EMG
         self.raw_emg_subscription = self.create_subscription(
-            MultiArrayTime,
+            MultiArray,
             self.raw_emg_topic,
             self.raw_emg_callback,
             self.qos

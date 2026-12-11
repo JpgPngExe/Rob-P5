@@ -23,7 +23,7 @@ class AdmittanceNode(Node):
 
         self.declare_parameter("Motion_command_topic", "/md/motion_command")
         self.declare_parameter("Classification_topic", "/exo/classification")
-        self.declare_parameter("IMU_topic", "/exo/synced_IMU")
+        self.declare_parameter("IMU_topic", "/exo/raw_IMU")
         self.declare_parameter("EMG_topic", "/exo/processed_EMG")
         self.declare_parameter("Angle_monitor_topic", "/exo/angle_monitor")
         self.declare_parameter("Direction_monitor_topic", "/exo/direction_monitor")

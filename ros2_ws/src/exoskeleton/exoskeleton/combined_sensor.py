@@ -3,7 +3,7 @@ from rclpy.node import Node
 from std_srvs.srv import Trigger
 from mindrove.board_shim import BoardShim, BoardIds, MindRoveInputParams
 from std_msgs.msg import Float64, String
-from interfaces.msg import MultiArrayTime, IMU
+from interfaces.msg import MultiArray, IMU
 import serial
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -17,7 +17,7 @@ Ved selvstændig test kan noden startes med --ros-args -p node_test:=true
 
 class read_sensors(Node):
     def __init__(self):
-        super().__init__('Read_EMG')
+        super().__init__('Combined_Sensor')
 
         # Declare parameters for sampling rate and output topic
         self.board_id = BoardIds.MINDROVE_WIFI_BOARD
@@ -26,27 +26,26 @@ class read_sensors(Node):
         self.timestamp_channel = BoardShim.get_timestamp_channel(BoardIds.MINDROVE_WIFI_BOARD) # Get the index of the timestamp channel
         
         # Declare parameters for sampling rate and output topic
-        self.declare_parameter('Output_topic', '/exo/raw_EMG')
+        self.declare_parameter('EMG_topic', '/exo/raw_EMG')
+        self.declare_parameter("IMU_topic", '/exo/raw_IMU')
         self.declare_parameter('Read_period', 0.05)
         self.declare_parameter('Node_test', False)
         self.declare_parameter("Quality_of_service", 10)
         self.declare_parameter("Timer_period", 1.0)
-        self.declare_parameter("IMU_topic", '/exo/raw_imu')
         self.declare_parameter("Model_path_topic", "/exo/model_path")
         self.declare_parameter("Timeout", 5)
         # Get the parameter values
         self.qos = self.get_parameter("Quality_of_service").value
-        self.output_topic = self.get_parameter('Output_topic').get_parameter_value().string_value
-        self.read_period = self.get_parameter('Read_period').get_parameter_value().double_value
-        self.node_test = self.get_parameter('Node_test').get_parameter_value().bool_value
-        
-        self.timer_period = self.get_parameter("Timer_period").value
+        self.emg_topic = self.get_parameter('EMG_topic').get_parameter_value().string_value
         self.imu_topic = self.get_parameter("IMU_topic").value
         self.model_path_topic = self.get_parameter("Model_path_topic").value
+        self.read_period = self.get_parameter('Read_period').get_parameter_value().double_value
+        self.timer_period = self.get_parameter("Timer_period").value
+        self.node_test = self.get_parameter('Node_test').get_parameter_value().bool_value
         self.timeout = self.get_parameter("Timeout").value
         self.last_publish = self.get_clock().now()
         self.elapsed = 0.0
-
+        self.counter = 0
         # Create a publisher for the EMG data
         self.board_id = BoardIds.MINDROVE_WIFI_BOARD
         self.mindrove_connection = None
@@ -60,10 +59,12 @@ class read_sensors(Node):
         self.start_emg_service = self.create_service(Trigger,'/exo/start_emg',self.connect_mindrove)
 
         # Create a publisher for the EMG data
-        self.raw_emg_publisher = self.create_publisher(MultiArrayTime, self.output_topic, self.qos)
+        self.raw_emg_publisher = self.create_publisher(MultiArray, self.emg_topic, self.qos)
+        self.raw_imu_publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
 
-        self.offset_publisher = self.create_publisher(Float64, '/exo/emg_offset', self.qos)
+        self.check_timer = self.create_timer(self.timer_period, self.check_publish)        
 
+        
         if self.node_test:
             self.test_connect_mindrove()
             self.get_logger().info('EMG stram started in test mode')
@@ -81,9 +82,7 @@ class read_sensors(Node):
                 self.get_logger().error(f"Failed to connect ESP32: {e}")
                 raise
 
-        # Create publisher for arduino output
-        self.publisher = self.create_publisher(IMU, self.imu_topic, self.qos)
-        self.check_timer = self.create_timer(self.timer_period, self.check_publish)
+       
 
         self.get_logger().info("Serial node initialized")
         #self.start_time = self.get_clock().now().nanoseconds  # Store the start time in nanoseconds
@@ -158,7 +157,11 @@ class read_sensors(Node):
 
     def read_sensors(self):
         """Read and publish all samples available since the previous read"""
+        self.read_mindrove()
+        self.read_imu()
+        self.counter += 1
 
+    def read_mindrove(self):
         # If the streaming is not active, return early
         if not self.streaming:
             self.get_logger().warn('MindRove is not streaming. EMG not started yet or has been stopped.')
@@ -177,17 +180,13 @@ class read_sensors(Node):
             latest_timestamp = data[self.timestamp_channel, -1]
 
             # Create a MultiArrayTime message to publish the EMG data
-            msg = MultiArrayTime()
+            msg = MultiArray()
             msg.rows = int(emg_data.shape[0])
             msg.cols = int(emg_data.shape[1])
             msg.data = emg_data.flatten().tolist()
-
-            #epoch = float(latest_timestamp)
-            stamp = self.get_clock().now().to_msg()
-            msg.header.stamp = stamp
+            msg.counter = self.counter
 
             self.raw_emg_publisher.publish(msg)
-            self.offset(msg.header.stamp.sec, msg.header.stamp.nanosec)
             self.get_logger().debug(f'Published EMG data from timestamp {latest_timestamp}')
             #self.get_logger().debug(f"Time between collecting EMG Window and ROS gets the data {(now_ns - (msg.header.stamp.sec * 1_000_000_000
             #            + msg.header.stamp.nanosec)) / 1e6:.3f} ms")
@@ -195,6 +194,7 @@ class read_sensors(Node):
         except Exception as e:
             self.get_logger().error(f'Failed to read or publish EMG: {e}')
 
+    def read_imu(self):
         line = self.arduinoData.readline()
         while self.arduinoData.in_waiting > 0:
             new_line = self.arduinoData.readline()
@@ -247,17 +247,9 @@ class read_sensors(Node):
         msg.imu.orientation.y = q_rel[1]
         msg.imu.orientation.z = q_rel[2]
         msg.imu.orientation.w = q_rel[3]
-
-        msg.header.stamp = self.get_clock().now().to_msg()
-
+        msg.counter = self.counter
         self.last_publish = self.get_clock().now()
-        self.publisher.publish(msg)
-
-    def offset(self, emg_time_sec, emg_time_nanosec):
-        now_ns = self.get_clock().now().nanoseconds
-        msg = Float64()
-        msg.data = (now_ns - (emg_time_sec * 1e9 + emg_time_nanosec)) / 1e6
-        self.offset_publisher.publish(msg)
+        self.raw_imu_publisher.publish(msg)
 
     def check_publish(self):
             self.elapsed = self.get_clock().now() - self.last_publish

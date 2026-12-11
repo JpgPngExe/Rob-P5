@@ -34,7 +34,8 @@ setup(
             'time_synchronizer = exoskeleton.time_synchronizer:main',
             'imu_emg_simulator = exoskeleton.imu_emg_simulator:main',
             'training = exoskeleton.Training:main',
-            'validate_classification = exoskeleton.Classification_test:main'
+            'validate_classification = exoskeleton.Classification_test:main',
+            'combined_sensor = exoskeleton.combined_sensor:main',
         ],
     },
 )

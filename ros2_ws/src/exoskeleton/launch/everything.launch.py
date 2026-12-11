@@ -52,26 +52,34 @@ def generate_launch_description():
         parameters=[config_file, {'emg': ParameterValue(emg, value_type=bool)}]
     )
 
-    emg_node = Node(
-        package = 'exoskeleton',
-        executable = 'EMG_read',
-        name = 'Read_EMG',
-        output = 'screen',
-        parameters=[config_file]
-    )
+    #emg_node = Node(
+    #    package = 'exoskeleton',
+    #    executable = 'EMG_read',
+    #    name = 'Read_EMG',
+    #    output = 'screen',
+    #    parameters=[config_file]
+    #)
+#
+    #imu_node = Node(
+    #    package = 'arduino_output',
+    #    executable = 'arduino_talker',
+    #    name = 'arduino_talker', 
+    #    output = 'screen',
+    #    parameters=[config_file]
+    #)
 
-    imu_node = Node(
-        package = 'arduino_output',
-        executable = 'arduino_talker',
-        name = 'arduino_talker', 
-        output = 'screen',
-        parameters=[config_file]
-    )
+    #synchronizer_node = Node(
+    #    package = 'exoskeleton',
+    #    executable = 'time_synchronizer',
+    #    name = 'time_synchronizer',
+    #    output = 'screen',
+    #    parameters=[config_file]
+    #)
 
-    synchronizer_node = Node(
+    sensor_node = Node(
         package = 'exoskeleton',
-        executable = 'time_synchronizer',
-        name = 'time_synchronizer',
+        executable = 'combined_sensor',
+        name = 'combined_sensor',
         output = 'screen',
         parameters=[config_file]
     )
@@ -121,9 +129,7 @@ def generate_launch_description():
     period=3.0,
     actions=[
         setup_node,
-        emg_node,
-        imu_node,
-        synchronizer_node,
+        sensor_node,
         processing_node,
         feature_node,
         classification_node,
