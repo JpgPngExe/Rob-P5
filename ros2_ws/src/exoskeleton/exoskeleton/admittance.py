@@ -51,6 +51,9 @@ class AdmittanceNode(Node):
         self.model_path_topic = self.get_parameter("Model_path_topic").value
         self.motor_watcher_topic = self.get_parameter("Motor_watcher").value
 
+        self.motor_pos_max = 1.4
+        self.motor_pos_min = -1.3
+        self.recovery_velocity = 0.5
         self.tau = 0.0
         self.D= 1.0
         self.K = 0.0
@@ -75,7 +78,8 @@ class AdmittanceNode(Node):
         self.publish_direction = self.create_publisher(Int8, self.direction_monitor_topic, self.qos)
         self.publish_emg_rms = self.create_publisher(Float32, self.emg_rms_monitor_topic, self.qos)
         self.publish_cycle_time = self.create_publisher(Float32, '/exo/admittance_cycle_time', self.qos)
-
+        self.motor_command_publisher = self.create_publisher(Float32, "/exo/motor_command", self.qos)
+        
         self.classification_subscriber = self.create_subscription(Int8WithCounter, self.classification_topic, self.classification_callback, self.qos)
         self.imu_subscriber = self.create_subscription(IMU, self.imu_topic, self.imu_callback, self.qos)
         self.processed_emg_subscriber = self.create_subscription(MultiArray, self.emg_topic, self.emg_callback, self.qos)
@@ -96,6 +100,22 @@ class AdmittanceNode(Node):
         if len(msg.position) > 0:
             self.motor_pos = msg.position[0]
 
+
+    def apply_motor_limits(self, vel):
+        if self.motor_pos >= self.motor_pos_max:
+            self.get_logger().warn(f"Motor position limit exceeded: {np.rad2deg(self.motor_pos):.2f} deg, ROM: {np.rad2deg(self.motor_pos_max):.2f}") 
+            return -self.recovery_velocity  # Only allow negative velocity
+        elif self.motor_pos <= self.motor_pos_min:
+            self.get_logger().warn(f"Motor position limit exceeded: {np.rad2deg(self.motor_pos):.2f} deg, ROM: {np.rad2deg(self.motor_pos_min):.2f}")
+            return self.recovery_velocity  # Only allow positive velocity
+        if self.theta_measured >= self.rom[1]:
+            self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[1]):.2f}")
+            return -self.recovery_velocity  # Only allow negative velocity
+        elif self.theta_measured <= self.rom[0]:
+            self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[0]):.2f}")
+            return self.recovery_velocity  # Only allow positive velocity
+        return vel  # No limits applied
+
     def update_parameters(self):
         dist_lower = self.theta_measured - self.rom[0]
         dist_upper = self.rom[1] - self.theta_measured
@@ -112,30 +132,11 @@ class AdmittanceNode(Node):
         else:
             self.K = 0.0
             self.D= self.damping_ratio_factor * self.M
-        if dist_lower < 0.0 or self.motor_pos < -1.1:
-            self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[0]):.2f}") 
-            msg = MotionCmd()
-            msg.device_ids = [17]
-            msg.target_position = [0.1]
-            msg.target_velocity = [self.vel]
-            msg.target_torque = [0.0]
-            self.publish_motor_command.publish(msg)
-            self.outof_range = True
-        elif dist_upper < 0.0 or self.motor_pos > 1.1:
-            self.get_logger().warn(f"Joint angle out of range: {np.rad2deg(self.theta_measured):.2f} deg, ROM: {np.rad2deg(self.rom[1]):.2f}")
-            msg = MotionCmd()
-            msg.device_ids = [17]
-            msg.target_position = [0.0]
-            msg.target_velocity = [-0.1]
-            msg.target_torque = [0.0]
-            self.publish_motor_command.publish(msg)
-            self.outof_range = True
-        else:
-            self.outof_range = False
+        
+
     def admittance(self):
         self.theta_last = self.theta_prev
         self.theta_prev = self.theta
-        self.vel_prev = self.vel
         #self.theta = (self.tau * self.Ts**2 + self.theta_prev * (2*self.M + self.D* self.Ts) - self.M * self.theta_last) / (self.M + self.D* self.Ts + self.K * self.Ts**2)
         self.vel = (self.tau * self.Ts + self.M * self.vel_prev - self.K*self.Ts * self.theta_measured) / (self.M + self.D* self.Ts)
         self.vel = np.clip(self.vel, -8.0, 8.0) #Min and max velocity of the motor
@@ -148,17 +149,27 @@ class AdmittanceNode(Node):
         self.start = perf_counter_ns()
         self.update_parameters()
         self.admittance()
-        if self.outof_range == False:
-            msg = MotionCmd()
-            msg.device_ids = [17]
-            msg.target_position = [0.0]
-            msg.target_velocity = [self.vel]
-            msg.target_torque = [0.0]
-            self.publish_motor_command.publish(msg)
-            self.stop = perf_counter_ns()
-            self.get_logger().debug(f"Publishing: {msg}")
-            self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
-            self.publish_cycle_time.publish(Float32(data=((self.stop - self.start) / 1e6)))
+        self.vel = self.apply_motor_limits(self.vel)
+        raw_vel = self.vel
+        self.vel_prev = self.vel
+
+#        self.get_logger().info(
+#        f"Motor position: {np.rad2deg(self.motor_pos):.2f} deg | "
+#        f"Raw velocity: {raw_vel:.3f} rad/s | "
+#        f"Command velocity: {self.vel:.3f} rad/s"
+#)
+
+        msg = MotionCmd()
+        msg.device_ids = [17]
+        msg.target_position = [0.0]
+        msg.target_torque = [0.0]
+        msg.target_velocity = [self.vel]
+        self.publish_motor_command.publish(msg)
+        self.stop = perf_counter_ns()
+        self.get_logger().debug(f"Publishing: {msg}")
+        self.get_logger().debug(f"Admittance Node Cycle time {((self.stop - self.start) / 1e6):.3f}")
+        self.publish_cycle_time.publish(Float32(data=((self.stop - self.start) / 1e6)))
+        self.motor_command_publisher.publish(Float32(data=self.vel))  # Publish the velocity command for monitoring
 
     def model_path_callback(self, msg):
         """The training node has saved a model, so the controller can start"""
@@ -227,7 +238,7 @@ class AdmittanceNode(Node):
             intensity = np.mean(np.sqrt(np.mean(emg_data ** 2, axis=1)), axis=0)
             msg.data = intensity
             self.publish_emg_rms.publish(msg)
-            self.tau = intensity * self.direction
+            self.tau = intensity * self.direction #Check the number and change to adjustable gain
             self.get_logger().debug(f"Synced Counter: {counter}, Direction: {self.direction}, Roll: {np.rad2deg(self.theta_measured)} deg, Intensity (RMS): {intensity}")
 
 def main(args=None):
@@ -238,6 +249,12 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
+        msg = MotionCmd()
+        msg.device_ids = [17]
+        msg.target_position = [0.0]
+        msg.target_velocity = [0.0]
+        msg.target_torque = [0.0]
+        node.publish_motor_command.publish(msg)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

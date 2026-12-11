@@ -34,6 +34,7 @@ class SetupNode(Node):
         self.add_mds_client = self.create_client(AddDevices, "/md/add_mds")
         self.set_mode_client = self.create_client(SetMode, "/md/set_mode")
         self.enable_mds_client = self.create_client(Generic, "/md/enable")
+        self.zero_pos_client = self.create_client(Generic, "/md/zero")
         self.velocity_pid_pub = self.create_publisher(VelocityPidCmd,'/md/velocity_command',10)
         self.motion_publisher = self.create_publisher(MotionCmd,'/md/motion_command',10)
         self.get_logger().info("Recieved argument emg: " + str(emg))
@@ -85,6 +86,14 @@ class SetupNode(Node):
         future = self.enable_mds_client.call_async(request)
         future.add_done_callback(self.enable_mds_callback)
 
+    def zero_pos(self):
+        while not self.zero_pos_client.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info("Waiting for /md/zero")
+        request = Generic.Request()
+        request.device_ids = [self.mds_id]
+        future = self.zero_pos_client.call_async(request)
+        future.add_done_callback(self.zero_pos_callback)
+
     def set_velocity_pid(self):
         msg = VelocityPidCmd()
         msg.device_ids = [self.mds_id]
@@ -121,6 +130,7 @@ class SetupNode(Node):
         future = self.start_emg_client.call_async(request)
         future.add_done_callback(self.connect_mindrove_callback)
 
+
     def add_pds_callback(self, future):
         try:
             response = future.result()
@@ -132,6 +142,7 @@ class SetupNode(Node):
         except Exception as e:
             self.get_logger().error(f"Service call failed: {e}")
 
+
     def enable_ps_callback(self, future):
         try:
             response = future.result()
@@ -142,6 +153,7 @@ class SetupNode(Node):
                 self.get_logger().error("Enabling Power Stage failed!")
         except Exception as e:
             self.get_logger().error(f"Service call failed: {e}")
+
     
     def add_mds_callback(self, future):
         try:
@@ -154,6 +166,7 @@ class SetupNode(Node):
         except Exception as e:
             self.get_logger().error(f"Service call failed: {e}")
 
+
     def set_mode_callback(self, future):
         try:
             response = future.result()
@@ -164,6 +177,7 @@ class SetupNode(Node):
                 self.get_logger().error(f"Changing MDS operating mode failed")
         except Exception as e:
             self.get_logger().error(f"Service call failed: {e}")
+
             
     def enable_mds_callback(self, future):
         try:
@@ -174,15 +188,27 @@ class SetupNode(Node):
                 self.initialisation_motor_complete = True
                 while self.velocity_pid_pub.get_subscription_count() == 0:
                     self.get_logger().info("Waiting for velocity PID subscriber...")
+                self.zero_pos()
                 self.set_velocity_pid()
                 #time.sleep(0.5)
                 self.publish_velocity()
+
                 self.get_logger().info("Velocity PID parameters published")
             else:
                 self.get_logger().error(f"Initialisation failed")
         except Exception as e:
             self.get_logger().error(f"Service call failed: {e}")
 
+    def zero_pos_callback(self, future):
+        try:
+            response = future.result()
+            self.get_logger().info(f"Service reponse: {response}")
+            if all(response.success):
+                self.get_logger().info(f"Zero position complete")
+            else:
+                self.get_logger().error(f"Zero position failed")
+        except Exception as e:
+            self.get_logger().error(f"Service call failed: {e}")
     def connect_mindrove_callback(self, future):
         try:
             # Get the result from Read_EMG
