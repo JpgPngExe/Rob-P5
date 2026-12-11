@@ -294,7 +294,7 @@ class Training(Node):
 
 
         
-       # joblib.dump(onnx, path)
+        #joblib.dump(model, path)
 
         msg = String()
         msg.data = path
