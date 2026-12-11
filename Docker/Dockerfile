@@ -99,7 +99,7 @@ RUN pip install meson
 
 # Auto source ROS
 RUN echo "source /opt/ros/jazzy/setup.bash" >> /root/.bashrc
-
+RUN echo "source /opt/venv/bin/activate"
 #RUN /bin/bash -c "\
 #    source /opt/ros/jazzy/setup.bash && \
 #    source /opt/venv/bin/activate

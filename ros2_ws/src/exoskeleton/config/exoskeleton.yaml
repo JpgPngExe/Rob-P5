@@ -61,5 +61,5 @@ time_synchronizer:
     Synced_EMG_topic: "/exo/synced_EMG"
     Synced_IMU_topic: "/exo/synced_IMU"
     Raw_EMG_topic: "/exo/raw_EMG"
-    Raw_IMU_topic: "/imu/raw_imu"
+    Raw_IMU_topic: "/exo/raw_EMG" #"/imu/raw_imu"
 

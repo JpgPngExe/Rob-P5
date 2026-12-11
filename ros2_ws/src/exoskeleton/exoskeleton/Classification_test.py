@@ -1,7 +1,7 @@
 import rclpy
 import numpy as np
 from rclpy.node import Node
-from std_msgs.msg import Uint8
+from std_msgs.msg import UInt8
 
 
 class Classification_validation(Node):
@@ -10,7 +10,7 @@ class Classification_validation(Node):
 
         
         self.timer = self.create_timer(0.05, self.publish_classification_validation)
-        self.classification_validation = self.create_publisher(Uint8, '/exo/classification_validation', 10)
+        self.classification_validation = self.create_publisher(UInt8, '/exo/classification_validation', 10)
         self.get_logger().info("Classification Validation Started")
         self.iteration = 0
         self.current_class = 0
@@ -21,7 +21,7 @@ class Classification_validation(Node):
     
     def publish_classification_validation(self):
         cycle_pos = self.iteration % 200
-        self.msg = Uint8()
+        self.msg = UInt8()
         if cycle_pos == 0:
             self.current_class = np.random.randint(2,5)
 

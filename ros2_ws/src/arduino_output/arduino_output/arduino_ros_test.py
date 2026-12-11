@@ -13,15 +13,15 @@ class SerialPublisher(Node):
     def __init__(self):
         super().__init__("arduino_output")
         try:
-            self.arduinoData = serial.Serial('/dev/ttyACM0',115200,)
+        #    self.arduinoData = serial.Serial('/dev/ttyACM0',115200,)
             self.get_logger().info("Connected to ESP32 on /dev/ttyACM0")
         except serial.SerialException:
             try:
-                self.arduinoData = serial.Serial('/dev/ttyACM1',115200,)
+        #        self.arduinoData = serial.Serial('/dev/ttyACM1',115200,)
                 self.get_logger().info("Connected to ESP32 on /dev/ttyACM1")
             except serial.SerialException as e:
                 self.get_logger().error(f"Failed to connect ESP32: {e}")
-                raise
+        #        raise
 
 
         self.declare_parameter("Timer_period", 0.05)
@@ -63,60 +63,60 @@ class SerialPublisher(Node):
 
     def timer_callback(self):
         #now_ns = self.get_clock().now().nanoseconds
-        line = self.arduinoData.readline()
-        while self.arduinoData.in_waiting > 0:
-            new_line = self.arduinoData.readline()
-            if new_line.endswith(b'\n'):
-                line = new_line
-        text = line.decode('utf-8', errors='replace').strip()
-        if not text:
-            return
+        #line = self.arduinoData.readline()
+        #while self.arduinoData.in_waiting > 0:
+        #    new_line = self.arduinoData.readline()
+        #    if new_line.endswith(b'\n'):
+        #        line = new_line
+        #text = line.decode('utf-8', errors='replace').strip()
+        #if not text:
+        #    return
 
-        try:
-            values = [float(x) for x in text.split(',')]
-        except ValueError:
-            self.get_logger().warning(f"Invalid serial data: {text!r}")
-            return
-        if len(values) != 8:
-            self.get_logger().warning(f"Expected 8 values, got {len(values)}")
-            return
+#        try:
+ #           values = [float(x) for x in text.split(',')]
+  #      except ValueError:
+   #         self.get_logger().warning(f"Invalid serial data: {text!r}")
+    #        return
+     #   if len(values) != 8:
+      #      self.get_logger().warning(f"Expected 8 values, got {len(values)}")
+       #     return
     
         msg = IMU()
-        q1w = float(values[0])
-        q1x = float(values[1])
-        q1y = float(values[2])
-        q1z = float(values[3])
+        #q1w = float(values[0])
+        #q1x = float(values[1])
+        #q1y = float(values[2])
+        #q1z = float(values[3])
 
-        q2w = float(values[4])
-        q2x = float(values[5])
-        q2y = float(values[6])
-        q2z = float(values[7])
+        #q2w = float(values[4])
+        #q2x = float(values[5])
+        #q2y = float(values[6])
+       # q2z = float(values[7])
 
 
-        R_arm = Rotation.from_quat([q1x,q1y,q1z,q1w])
-        R_base = Rotation.from_quat([q2x,q2y,q2z,q2w])
-        R_rel = R_base.inv() * R_arm
+        #R_arm = Rotation.from_quat([q1x,q1y,q1z,q1w])
+        #R_base = Rotation.from_quat([q2x,q2y,q2z,q2w])
+        #R_rel = R_base.inv() * R_arm
 
         # Wait until the DMP has settled, then store the current relative
         # rotation as the zero position (arm must be still in neutral).
-        self.sample_count += 1
-        if self.R_zero is None:
-            if self.sample_count < self.zero_delay:
-                return                      # still settling: publish nothing yet
-            self.R_zero = R_rel
-            self.get_logger().info("Zero position set")
+        #self.sample_count += 1
+        #if self.R_zero is None:
+        #    if self.sample_count < self.zero_delay:
+        #        return                      # still settling: publish nothing yet
+        #    self.R_zero = R_rel
+        #    self.get_logger().info("Zero position set")
 
         # Rotation relative to the zero position
-        R_rel = self.R_zero.inv() * R_rel        
+        #R_rel = self.R_zero.inv() * R_rel        
 
-        q_rel = R_rel.as_quat()
-        msg = IMU()
-        msg.imu.orientation.x = q_rel[0]
-        msg.imu.orientation.y = q_rel[1]
-        msg.imu.orientation.z = q_rel[2]
-        msg.imu.orientation.w = q_rel[3]
+        #q_rel = R_rel.as_quat()
+        #msg = IMU()
+        #msg.imu.orientation.x = q_rel[0]
+        #msg.imu.orientation.y = q_rel[1]
+        #msg.imu.orientation.z = q_rel[2]
+        #msg.imu.orientation.w = q_rel[3]
 
-        msg.header.stamp = self.get_clock().now().to_msg()
+        #msg.header.stamp = self.get_clock().now().to_msg()
 
         #elapsed_time = (self.get_clock().now().nanoseconds - self.start_time) / 1e9  # Convert to seconds
         #epoch = float(values[5]) / 1e9 # convert to seconds
@@ -125,10 +125,23 @@ class SerialPublisher(Node):
         #stamp.sec = math.floor(epoch)
         #stamp.nanosec = math.floor((epoch - stamp.sec) * 1e9)
         #msg.header.stamp = stamp
-        base = Float32()
-        base.data = np.rad2deg(R_base.as_euler('xyz', degrees=False)[0])
-        arm = Float32()
-        arm.data = np.rad2deg(R_arm.as_euler('xyz', degrees=False)[0])
+        #base = Float32()
+        #base.data = np.rad2deg(R_base.as_euler('xyz', degrees=False)[0])
+        #arm = Float32()
+        #arm.data = np.rad2deg(R_arm.as_euler('xyz', degrees=False)[0])
+        msg = IMU()
+        msg.imu.orientation.x = 0.0
+        msg.imu.orientation.y = 0.0
+        msg.imu.orientation.z = 0.0
+        msg.imu.orientation.w = 1.0
+        msg.imu.angular_velocity.x = 0.0
+        msg.imu.angular_velocity.y = 0.0
+        msg.imu.angular_velocity.z = 1.0
+        msg.imu.linear_acceleration.x = 0.0
+        msg.imu.linear_acceleration.y = -9.81
+        msg.imu.linear_acceleration.z = 0.0
+        msg.header.stamp = self.get_clock().now().to_msg()
+        
 
         self.publisher.publish(msg)
         #self.raw_imu_arm_pub.publish(arm)

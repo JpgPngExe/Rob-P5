@@ -27,9 +27,9 @@ class Time_synchronizer(Node):
         self.model_path_topic = self.get_parameter("Model_path_topic").value
     
         self.EMG_pub = self.create_publisher(MultiArray, self.EMG_publisher_path, self.qos)
-        self.IMU_pub = self.create_publisher(IMU, self.IMU_publisher_path, self.qos)
+        #self.IMU_pub = self.create_publisher(IMU, self.IMU_publisher_path, self.qos)
         self.EMG_sub = Subscriber(self, MultiArrayTime, self.EMG_subsriber_path, self.qos)
-        self.IMU_sub = Subscriber(self, IMU, self.IMU_subsriber_path, self.qos)
+        self.IMU_sub = Subscriber(self, MultiArrayTime, self.IMU_subsriber_path, self.qos)
 
         self.time_sync = ApproximateTimeSynchronizer([self.EMG_sub, self.IMU_sub], self.queue_size, self.max_delay)
         self.time_sync.registerCallback(self.SyncCallback)
@@ -60,12 +60,12 @@ class Time_synchronizer(Node):
         emg_msg.rows = emg.rows
         emg_msg.counter = self.counter
 
-        imu_msg = IMU()
-        imu_msg.imu = imu.imu
-        imu_msg.counter = self.counter
+#        imu_msg = IMU()
+ #       imu_msg.imu = imu.imu
+  #      imu_msg.counter = self.counter
 
         self.EMG_pub.publish(emg_msg)
-        self.IMU_pub.publish(imu_msg)
+   #     self.IMU_pub.publish(imu_msg)
         self.counter += 1
 
 
