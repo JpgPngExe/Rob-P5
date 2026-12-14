@@ -125,8 +125,8 @@ class Feature_extraction(Node):
         abs_diff = np.abs(diff)  
         mav = np.mean(abs_data, axis=1)
         wamp = np.sum(abs_diff > self.wamp_threshold, axis=1)
-        wl = np.sum(abs_diff, axis=1)
         ssc = np.sum((diff[:, :-1] * diff[:, 1:]) < -self.ssc_threshold, axis=1)
+        wl = np.sum(abs_diff, axis=1)
         features = np.column_stack((mav, wamp, ssc, wl))
         return features
     
