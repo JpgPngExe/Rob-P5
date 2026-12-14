@@ -22,6 +22,7 @@ class AdmittanceNode(Node):
         self.declare_parameter("Factor_coefficient", 0.5)
         self.declare_parameter("Damping_ratio_factor", 20)
         self.declare_parameter("Motor_watcher", "/md/joint_states")
+        self.declare_parameter('Gain', 1)
 
         self.declare_parameter("Motion_command_topic", "/md/motion_command")
         self.declare_parameter("Classification_topic", "/exo/classification")
@@ -31,6 +32,7 @@ class AdmittanceNode(Node):
         self.declare_parameter("Direction_monitor_topic", "/exo/direction_monitor")
         self.declare_parameter("EMG_RMS_monitor_topic", "/exo/emg_RMS_monitor")
         self.declare_parameter("Model_path_topic", "/exo/model_path")
+        
 
         self.M = self.get_parameter("Virtual_mass").value
         self.base_K = self.get_parameter("Base_K").value
@@ -40,6 +42,8 @@ class AdmittanceNode(Node):
         self.qos = self.get_parameter("Quality_of_service").value
         self.buffer = np.deg2rad(self.get_parameter("ROM_buffer").value)
         self.factor_coefficient = self.get_parameter("Factor_coefficient").value
+        self.gain = self.get_parameter("Gain").value
+
         self.motion_command = self.get_parameter("Motion_command_topic").value
         self.classification_topic = self.get_parameter("Classification_topic").value
         self.imu_topic = self.get_parameter("IMU_topic").value
@@ -51,8 +55,7 @@ class AdmittanceNode(Node):
         self.model_path_topic = self.get_parameter("Model_path_topic").value
         self.motor_watcher_topic = self.get_parameter("Motor_watcher").value
 
-        self.motor_pos_max = 1.4
-        self.motor_pos_min = -1.3
+        self.motor_pos = [-1.3,1.4]
         self.recovery_velocity = 0.5
         self.tau = 0.0
         self.D= 1.0
@@ -102,10 +105,10 @@ class AdmittanceNode(Node):
 
 
     def apply_motor_limits(self, vel):
-        if self.motor_pos >= self.motor_pos_max:
+        if self.motor_pos >= self.motor_pos[1]:
             self.get_logger().warn(f"Motor position limit exceeded: {np.rad2deg(self.motor_pos):.2f} deg, ROM: {np.rad2deg(self.motor_pos_max):.2f}") 
             return -self.recovery_velocity  # Only allow negative velocity
-        elif self.motor_pos <= self.motor_pos_min:
+        elif self.motor_pos <= self.motor_pos[0]:
             self.get_logger().warn(f"Motor position limit exceeded: {np.rad2deg(self.motor_pos):.2f} deg, ROM: {np.rad2deg(self.motor_pos_min):.2f}")
             return self.recovery_velocity  # Only allow positive velocity
         if self.theta_measured >= self.rom[1]:
@@ -238,7 +241,7 @@ class AdmittanceNode(Node):
             intensity = np.mean(np.sqrt(np.mean(emg_data ** 2, axis=1)), axis=0)
             msg.data = intensity
             self.publish_emg_rms.publish(msg)
-            self.tau = intensity * self.direction #Check the number and change to adjustable gain
+            self.tau = self.gain * intensity * self.direction #Check the number and change to adjustable gain
             self.get_logger().debug(f"Synced Counter: {counter}, Direction: {self.direction}, Roll: {np.rad2deg(self.theta_measured)} deg, Intensity (RMS): {intensity}")
 
 def main(args=None):
