@@ -6,11 +6,11 @@ import matplotlib.pyplot as plt
 # Load CSV files
 # ----------------------------------------
 
-angle = pd.read_csv(r"Files\Test5\Lap 3\bottle bottom\angle_monitor.csv")
-position = pd.read_csv(r"Files\Test5\Lap 3\bottle bottom\joint_states_pos.csv")
-velocity = pd.read_csv(r"Files\Test5\Lap 3\bottle bottom\joint_states_vel.csv")
-motor_command = pd.read_csv(r"Files\Test5\Lap 3\bottle bottom\motor_command.csv")
-
+angle = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\angle_monitor.csv")
+position = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\joint_states_pos.csv")
+velocity = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\joint_states_vel.csv")
+motor_command = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\motor_command.csv")
+rms = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\rms.csv")
 
 # ----------------------------------------
 # Common start timestamp
@@ -19,14 +19,14 @@ motor_command = pd.read_csv(r"Files\Test5\Lap 3\bottle bottom\motor_command.csv"
 start_time = 1797236393.386
 
 # Remove measurements before start
-for df in [angle, position, velocity, motor_command]:
+for df in [angle, position, velocity, motor_command, rms]:
     df.drop(
         df[df["timestamp"] < start_time].index,
         inplace=True
     )
 
 # Convert timestamps to elapsed time
-for df in [angle, position, velocity, motor_command]:
+for df in [angle, position, velocity, motor_command, rms]:
     df["time"] = df["timestamp"] - start_time
 
 
@@ -49,6 +49,16 @@ plt.plot(
     linewidth=2,
     label="Motor velocity"
 )
+
+# plt.plot(angle["time"],
+#          angle["value"] * 3.14/180,
+#          linewidth=2,
+#          label="Forearm angle")
+
+# plt.plot(position["time"],
+#          position["value"],
+#          linewidth=2,
+#          label="Motor orientation")
 
 plt.xlabel("Time [s]", fontsize=14)
 plt.ylabel("Angular velocity [rad/s]", fontsize=14)
