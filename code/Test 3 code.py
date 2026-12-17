@@ -144,11 +144,17 @@ def main():
         # Her kan du eventuelt gemme de færdige datasæt
         # pd1.to_csv(...)
         # pd2.to_csv(...)
-        cm = confusion_matrix(pd1["value"],pd2["value"], labels=[2, 3, 4])
+        cm = confusion_matrix(pd1["value"],pd2["value"], labels=[2, 3, 4], normalize='true')
+        cm = cm * 100
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Flexion", "Extension", "Rest/other"])
         acc = accuracy_score(pd1["value"],pd2["value"])
         f1 = f1_score(pd1["value"], pd2["value"], average="macro")
         disp.plot(cmap="Blues")
+        for text in disp.text_.ravel():
+            text.set_text(text.get_text() + "%")
+        for i in range(cm.shape[0]):
+            for j in range(cm.shape[1]):
+                disp.text_[i, j].set_text(f"{cm[i, j]:.1f}%")
         title = fr"Participant {person}, Accuracy: {acc:.3f}, F1-score: {f1:.3f}"
         plt.title(title)
         plt.tight_layout()
@@ -158,11 +164,17 @@ def main():
     all_ground_truth = pd.concat(combined_ground_truth, ignore_index=True)
     all_predicted = pd.concat(combined_predicted, ignore_index=True)
 
-    cm = confusion_matrix(all_ground_truth, all_predicted, labels=[2, 3, 4])
+    cm = confusion_matrix(all_ground_truth, all_predicted, labels=[2, 3, 4], normalize='true')
+    cm = cm * 100
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Flexion", "Extension", "Rest/other"])
     acc = accuracy_score(all_ground_truth, all_predicted)
     f1 = f1_score(all_ground_truth, all_predicted, average="macro")
     disp.plot(cmap="Blues")
+    for text in disp.text_.ravel():
+        text.set_text(text.get_text() + "%")
+    for i in range(cm.shape[0]):
+        for j in range(cm.shape[1]):
+            disp.text_[i, j].set_text(f"{cm[i, j]:.1f}%")
     title = fr"Combined, Accuracy: {acc:.3f}, F1-score: {f1:.3f}"
     plt.title(title)
     plt.tight_layout()
