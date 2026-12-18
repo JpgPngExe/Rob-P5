@@ -5,12 +5,12 @@ import matplotlib.pyplot as plt
 # Load CSV files
 # ----------------------------------------
 
-angle = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\angle_monitor.csv")
-position = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\joint_states_pos.csv")
-velocity = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\joint_states_vel.csv")
-motor_command = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\motor_command.csv")
-rms = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\rms.csv")
-classification = pd.read_csv(fr"Files\Test5\Lap 3\bottle bottom\classification.csv")
+angle = pd.read_csv(fr"Files\Test5\Lap 5\Performance\angle_monitor.csv")
+position = pd.read_csv(fr"Files\Test5\Lap 5\Performance\joint_states_position.csv")
+velocity = pd.read_csv(fr"Files\Test5\Lap 5\Performance\joint_states_velocity.csv")
+motor_command = pd.read_csv(fr"Files\Test5\Lap 5\Performance\motor_command.csv")
+rms = pd.read_csv(fr"Files\Test5\Lap 5\Performance\RMS_monitor.csv")
+classification = pd.read_csv(fr"Files\Test5\Lap 5\Performance\classification.csv")
 
 
 # ----------------------------------------
@@ -23,14 +23,14 @@ dfs = [angle, position, velocity, motor_command, rms, classification]
 original_start_time = 1797236393.386
 
 # Find latest starting timestamp
-start_time = max(
-    original_start_time,
-    max(df["timestamp"].min() for df in dfs)
-) + 8
-
+# start_time = max(
+#     original_start_time,
+#     max(df["timestamp"].min() for df in dfs)
+# ) + 8
+start_time = 90 + 75+22
 # Find earliest ending timestamp
-end_time = min(df["timestamp"].max() for df in dfs)
-end_time = start_time + 40
+end_time = min(df["elapsed time"].max() for df in dfs)
+end_time = start_time + 5
 if start_time >= end_time:
     raise ValueError("Datasættene har ikke et fælles tidsinterval.")
 
@@ -43,14 +43,14 @@ for df in dfs:
 
     df.drop(
         df[
-            (df["timestamp"] < start_time) |
-            (df["timestamp"] > end_time)
+            (df["elapsed time"] < start_time) |
+            (df["elapsed time"] > end_time)
         ].index,
         inplace=True
     )
 
     # Convert timestamps to elapsed time
-    df["time"] = df["timestamp"] - start_time
+    df["time"] = df["elapsed time"] - start_time
 
 
 print(f"Start time: {start_time}")
@@ -172,7 +172,49 @@ axs[5].set_xlabel("Time [s]")
 axs[0].set_title("System Response", fontsize=16)
 plt.tight_layout()
 
+
+
+fig, axs = plt.subplots(
+    2, 1,
+    figsize=(12, 12),
+    sharex=True,
+    constrained_layout=True
+)
+
+
+# RMS
+axs[0].plot(
+    rms["time"],
+    rms["value"],
+    linewidth=2,
+    label="Muscle Intensity",
+    color="red"
+)
+
+axs[0].legend()   
+axs[0].set_ylabel("[RMS]", fontsize=14)
+axs[0].grid(True)
+
+# Motor command
+axs[0].plot(
+    motor_command["time"],
+    motor_command["value"] * 20,
+    linewidth=2,
+    label="Motor command",
+    color="blue"
+)
+
+axs[0].legend()
+axs[0].grid(True)
+axs[0].set_ylabel("[Rad/s]", fontsize=14)
+
+
+
 plt.show()
 
 print(fr"Max: {max(angle["value"])}")
 print(fr"Min: {min(angle["value"])}")
+
+
+
+print(rms["value"].mean() / motor_command["value"].mean())

@@ -2,43 +2,43 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 
-threshold = 15
+threshold = 10
 # ----------------------------------------
 # Load CSV files
 # ----------------------------------------
 
-angle = pd.read_csv(fr"Files\Test5\Lap 4\Bottletop\angle_monitor.csv")
-position = pd.read_csv(fr"Files\Test5\Lap 4\Bottletop\joint_states_position.csv")
-velocity = pd.read_csv(fr"Files\Test5\Lap 4\Bottletop\joint_states_velocity.csv")
-motor_command = pd.read_csv(fr"Files\Test5\Lap 4\Bottletop\motor_command.csv")
-rms = pd.read_csv(fr"Files\Test5\Lap 4\Bottletop\rms_monitor.csv")
+angle = pd.read_csv(fr"Files\Test5\Lap 3\mILK\angle_monitor.csv")
+position = pd.read_csv(fr"Files\Test5\Lap 3\mILK\joint_states_pos.csv")
+velocity = pd.read_csv(fr"Files\Test5\Lap 3\mILK\joint_states_vel.csv")
+motor_command = pd.read_csv(fr"Files\Test5\Lap 3\mILK\motor_command.csv")
+rms = pd.read_csv(fr"Files\Test5\Lap 3\mILK\rms.csv")
 
 # ----------------------------------------
 # Common start timestamp
 # ----------------------------------------
 
-# start_time = 1797236393.386
-# end_time = start_time + 165
+start_time = 1797236393.386
+end_time = start_time + 165
 
 
-start_time = 600
-end_time = start_time + 600
+# start_time = 85
+# end_time = start_time + 600
 # Remove measurements before start
 for df in [angle, position, velocity, motor_command, rms]:
     df.drop(
-        df[df["elapsed time"] < start_time].index,
+        df[df["timestamp"] < start_time].index,
         inplace=True
     )
     df.drop(
-            df[df["elapsed time"] > end_time].index,
+            df[df["timestamp"] > end_time].index,
             inplace=True
         )
 
 # Convert timestamps to elapsed time
 for df in [angle, position, velocity, motor_command, rms]:
-    df["time"] = df["elapsed time"]
+    df["time"] = df["timestamp"]
 
-prom = 40
+prom = 10
 
 from scipy.signal import find_peaks
 
@@ -247,8 +247,8 @@ for i in negative_peaks:
     )
 
 # Threshold lines
-ax2.axhline(threshold, color="red", linestyle="--", alpha=0.5)
-ax2.axhline(-threshold, color="green", linestyle="--", alpha=0.5)
+# ax2.axhline(threshold, color="red", linestyle="--", alpha=0.5)
+# ax2.axhline(-threshold, color="green", linestyle="--", alpha=0.5)
 
 # Formatting
 ax2.set_xlabel("Time [s]", fontsize=14)

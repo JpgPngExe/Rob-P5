@@ -110,6 +110,7 @@ class signal_processing(Node):
         filtered, self.zi_bandpass = signal.lfilter(
             self.b, self.a, filtered, axis=1, zi=self.zi_bandpass    # Apply 20-150 Hz band-pass filter
         )
+        filtered = np.abs(filtered)
         return filtered
 
     def process_emg_callback(self, msg):
